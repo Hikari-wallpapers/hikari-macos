@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Hikari Updates</title>
+    <description>Sparkle update feed template for Hikari macOS app.</description>
+    <language>ru</language>
+    <item>
+      <title>Version 1.1.0</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+        <ul>
+          <li>Исправление race conditions, observer-ов плеера и батч-импорта Drag-and-Drop</li>
+          <li>Живое видео-превью при наведении, Live Preview эффектов и «До/После»</li>
+          <li>Богатый поповер в Menu Bar, Transition Engine, Metal-шейдеры и HTML5/Web обои</li>
+          <li>Оверлей часов, параллакс, аудио-визуализатор, Discover-каталог и расписание дня</li>
+          <li>Per-wallpaper overrides, обрезка видео / Seamless Loop / HEVC, глобальные хоткеи и Shortcuts</li>
+        </ul>
+      ]]></description>
+      <enclosure url="https://example.com/hikari/Hikari-1.1.0.dmg" type="application/octet-stream" sparkle:edSignature="REPLACE_WITH_EDDSA_SIGNATURE" length="0" />
+    </item>
+  </channel>
+</rss>

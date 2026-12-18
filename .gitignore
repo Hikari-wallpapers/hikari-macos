@@ -1,0 +1,10 @@
+.build/
+.DS_Store
+*.app
+*.dmg
+*.saver
+*.swp
+.swiftpm/
+DerivedData/
+# Nested separate open-source catalog repository
+hikari-catalog/

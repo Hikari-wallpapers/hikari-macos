@@ -1,0 +1,78 @@
+{
+  "sourceLanguage": "ru",
+  "strings": {
+    "app.name": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Hikari" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Hikari" } }
+      }
+    },
+    "tab.gallery": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Галерея" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Gallery" } }
+      }
+    },
+    "tab.playlists": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Плейлисты" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Playlists" } }
+      }
+    },
+    "tab.discover": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Каталог" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Discover" } }
+      }
+    },
+    "tab.effects": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Эффекты и экран" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Effects & Display" } }
+      }
+    },
+    "tab.system": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Система и энергия" } },
+        "en": { "stringUnit": { "state": "translated", "value": "System & Power" } }
+      }
+    },
+    "action.pause": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Пауза" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Pause" } }
+      }
+    },
+    "action.resume": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Возобновить" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Resume" } }
+      }
+    },
+    "action.next": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Следующие обои" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Next Wallpaper" } }
+      }
+    },
+    "action.shuffle": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Случайные обои" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Random Wallpaper" } }
+      }
+    },
+    "action.open": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Открыть Hikari…" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Open Hikari…" } }
+      }
+    },
+    "action.quit": {
+      "localizations": {
+        "ru": { "stringUnit": { "state": "translated", "value": "Выйти из Hikari" } },
+        "en": { "stringUnit": { "state": "translated", "value": "Quit Hikari" } }
+      }
+    }
+  },
+  "version": "1.0"
+}

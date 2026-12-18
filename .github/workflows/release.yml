@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract version
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Build tests
+        run: swift test
+
+      - name: Build Hikari.app
+        env:
+          SPARKLE_FEED_URL: ${{ vars.SPARKLE_FEED_URL }}
+          SPARKLE_PUBLIC_KEY: ${{ vars.SPARKLE_PUBLIC_KEY }}
+          HIKARI_VERSION: ${{ steps.ver.outputs.version }}
+        run: ./scripts/build-app.sh
+
+      - name: Package DMG
+        run: ./scripts/package-dmg.sh "${{ steps.ver.outputs.version }}"
+
+      - name: Build Screen Saver
+        run: ./scripts/build-screensaver.sh
+
+      - name: Generate Sparkle appcast (when EdDSA key secret is set)
+        if: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: ./scripts/generate-appcast.sh "Hikari-${VERSION}.dmg"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Hikari-${{ steps.ver.outputs.version }}.dmg
+            HikariScreenSaver.saver.zip
+            appcast.xml
+          generate_release_notes: true
