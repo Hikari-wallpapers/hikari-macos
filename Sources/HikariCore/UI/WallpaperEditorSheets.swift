@@ -197,6 +197,8 @@ struct VideoTrimmerSheet: View {
     @State private var errorMessage: String? = nil
     @State private var previewPlayer: AVPlayer?
     @State private var filmstrip: [NSImage] = []
+    @State private var seamObserver: Any?
+    @State private var isPreviewingSeam: Bool = false
     @Environment(\.dismiss) private var dismiss
 
     private var maxDuration: Double {
@@ -306,6 +308,17 @@ struct VideoTrimmerSheet: View {
                     ProgressView().controlSize(.small)
                     Text(L10n.t("Экспорт копии…", "Exporting copy…"))
                         .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Button {
+                        toggleSeamPreview()
+                    } label: {
+                        Label(
+                            isPreviewingSeam ? L10n.t("Стоп стыка", "Stop Seam") : L10n.t("Проверить стык", "Preview Seam"),
+                            systemImage: isPreviewingSeam ? "stop.circle" : "repeat.circle"
+                        )
+                    }
+                    .controlSize(.small)
+                    .disabled(previewPlayer == nil || endSec - startSec < 1.0)
                 }
                 Spacer()
                 Button(L10n.t("Отмена", "Cancel")) { dismiss() }.disabled(isExporting)
@@ -339,9 +352,38 @@ struct VideoTrimmerSheet: View {
             }
         }
         .onDisappear {
+            stopSeamPreview()
             previewPlayer?.pause()
             previewPlayer = nil
         }
+    }
+
+    private func toggleSeamPreview() {
+        guard let player = previewPlayer else { return }
+        if isPreviewingSeam {
+            stopSeamPreview()
+            return
+        }
+        isPreviewingSeam = true
+        let leadIn = max(startSec, endSec - 2.0)
+        player.seek(to: CMTime(seconds: leadIn, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+        player.play()
+        let endTime = CMTime(seconds: endSec, preferredTimescale: 600)
+        seamObserver = player.addBoundaryTimeObserver(forTimes: [NSValue(time: endTime)], queue: .main) { [weak player] in
+            Task { @MainActor in
+                player?.seek(to: CMTime(seconds: startSec, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+                player?.play()
+            }
+        }
+    }
+
+    private func stopSeamPreview() {
+        if let obs = seamObserver, let player = previewPlayer {
+            player.removeTimeObserver(obs)
+        }
+        seamObserver = nil
+        isPreviewingSeam = false
+        previewPlayer?.pause()
     }
 
     private func seekPreview(to seconds: Double) {

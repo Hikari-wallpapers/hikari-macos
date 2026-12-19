@@ -41,8 +41,27 @@ final class MetalShaderWallpaperView: NSView, MTKViewDelegate {
         setupMetal()
     }
 
+    private var customPipeline: MTLRenderPipelineState?
+    private var lastCustomSource: String?
+
     func updateConfig(_ config: ShaderWallpaperConfig) {
         self.currentConfig = config
+        if config.customMetalSource != lastCustomSource {
+            lastCustomSource = config.customMetalSource
+            customPipeline = nil
+            if let src = config.customMetalSource,
+               !src.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let device = mtkView?.device,
+               let lib = try? device.makeLibrary(source: src, options: nil),
+               let vf = lib.makeFunction(name: "fullscreenVertex"),
+               let ff = lib.makeFunction(name: "customFragment") {
+                let desc = MTLRenderPipelineDescriptor()
+                desc.vertexFunction = vf
+                desc.fragmentFunction = ff
+                desc.colorAttachments[0].pixelFormat = mtkView?.colorPixelFormat ?? .bgra8Unorm
+                customPipeline = try? device.makeRenderPipelineState(descriptor: desc)
+            }
+        }
         if isPausedState {
             mtkView?.setNeedsDisplay(mtkView?.bounds ?? .zero)
         }
@@ -128,7 +147,7 @@ final class MetalShaderWallpaperView: NSView, MTKViewDelegate {
         }
         lastFrameDate = now
 
-        guard let pipeline = pipelines[currentConfig.shaderType] ?? pipelines[.aurora],
+        guard let pipeline = customPipeline ?? pipelines[currentConfig.shaderType] ?? pipelines[.aurora],
               let queue = commandQueue,
               let rpd = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,

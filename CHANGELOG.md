@@ -2,6 +2,18 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [1.3.0] - 2026-12-19
+
+### Added
+- **Live video preview** in `EffectsAndDisplayView` when Live Preview is enabled (supports both `.shader` and `.video` wallpapers with filters).
+- **Seamless Loop Seam Preview** button in `VideoTrimmerSheet` (plays `end - 2s` → loops back to `start`).
+- **Active playlist indicators** directly on monitor cards in `DisplayArrangementMapView`.
+- **Dynamic Screen Saver palette sync**: `HikariScreenSaver.saver` reads the active wallpaper shader palette & speed from `shared_widget_state.json`.
+- **Custom `.metal` shader source** support in `ShaderWallpaperConfig` and `MetalShaderWallpaperView`.
+- **CI/CD & Open-Source hardening**: automatic `hdiutil` fallback in `package-dmg.sh`, auto-patching `appcast.xml` in `generate-appcast.sh`, GitHub Issue/PR templates, `CODE_OF_CONDUCT.md`.
+- **Companion scaffolds**: `homebrew-tap/` Cask and `hikari-site/` landing page for GitHub Pages.
+- Expanded `HikariCoreTests` to **16 unit tests**.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added

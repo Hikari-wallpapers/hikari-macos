@@ -97,6 +97,7 @@ struct ShaderWallpaperConfig: Codable, Equatable, Hashable, Sendable {
     var primaryHex: String = "#1D2671"
     var secondaryHex: String = "#33D1C6"
     var accentHex: String = "#C33764"
+    var customMetalSource: String? = nil
 }
 
 struct WallpaperOverrides: Codable, Equatable, Hashable, Sendable {

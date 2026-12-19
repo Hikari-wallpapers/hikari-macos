@@ -230,4 +230,90 @@ final class HikariCoreTests: XCTestCase {
         XCTAssertGreaterThan(color.relativeLuminance, 0.4)
         XCTAssertLessThan(NSColor.fromHex("#080B18").relativeLuminance, 0.1)
     }
+
+    func testSharedWidgetStateShaderSyncRoundTrip() throws {
+        let state = SharedWidgetState(
+            activeName: "Cyber Grid",
+            isPaused: false,
+            isMuted: true,
+            dominantHex: "#1E0B36",
+            activePlaylistName: "Night",
+            shaderType: "cyberGrid",
+            primaryHex: "#0C041A",
+            secondaryHex: "#FF2E97",
+            accentHex: "#00F5D4",
+            shaderSpeed: 1.1,
+            updatedAt: Date()
+        )
+        let data = try JSONEncoder().encode(state)
+        let decoded = try JSONDecoder().decode(SharedWidgetState.self, from: data)
+        XCTAssertEqual(decoded.shaderType, "cyberGrid")
+        XCTAssertEqual(decoded.secondaryHex, "#FF2E97")
+        XCTAssertEqual(decoded.shaderSpeed ?? 0, 1.1, accuracy: 0.001)
+    }
+
+    func testColorPaletteExtractorOnSyntheticImage() {
+        let width = 8, height = 8
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return XCTFail("Failed to create CGContext")
+        }
+        ctx.setFillColor(red: 0.0, green: 0.0, blue: 0.1, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        guard let cg = ctx.makeImage() else {
+            return XCTFail("Failed to create CGImage")
+        }
+        let palette = ThumbnailService.extractDominantColor(from: cg)
+        XCTAssertTrue(palette.isDark)
+        XCTAssertTrue(palette.hex.hasPrefix("#"))
+    }
+
+    func testCatalogManifestDecoding() throws {
+        let json = """
+        {
+          "version": 1,
+          "updatedAt": "2026-12-19",
+          "items": [
+            {
+              "id": "test-1",
+              "name": "Test Loop",
+              "category": "Space",
+              "tags": ["4K", "Loop"],
+              "previewURLString": null,
+              "videoURLString": "https://example.com/loop.mp4",
+              "resolution": "3840x2160",
+              "fileSizeBytes": 1048576,
+              "license": "CC0",
+              "dominantHex": "#101828",
+              "author": "Community"
+            }
+          ]
+        }
+        """.data(using: .utf8)!
+        let manifest = try JSONDecoder().decode(CatalogManifest.self, from: json)
+        XCTAssertEqual(manifest.items.count, 1)
+        XCTAssertEqual(manifest.items[0].formattedSize != nil, true)
+    }
+
+    func testCustomMetalSourceCodablePreserved() throws {
+        let config = ShaderWallpaperConfig(
+            shaderType: .aurora,
+            speed: 1.2,
+            primaryHex: "#000000",
+            secondaryHex: "#00FFAA",
+            accentHex: "#FFFFFF",
+            customMetalSource: "fragment float4 customFragment() { return float4(1.0); }"
+        )
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(ShaderWallpaperConfig.self, from: data)
+        XCTAssertEqual(decoded.customMetalSource, config.customMetalSource)
+    }
 }

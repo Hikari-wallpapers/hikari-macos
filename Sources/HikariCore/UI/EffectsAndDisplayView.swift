@@ -1,4 +1,61 @@
+import AVFoundation
 import SwiftUI
+
+private struct LiveVideoPreviewSurface: NSViewRepresentable {
+    let url: URL
+    let speed: Double
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        let item = AVPlayerItem(url: url)
+        let looper = AVPlayerLooper(player: player, templateItem: item)
+        let layer = AVPlayerLayer(player: player)
+        layer.videoGravity = .resizeAspectFill
+        layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        view.layer?.addSublayer(layer)
+        context.coordinator.player = player
+        context.coordinator.looper = looper
+        context.coordinator.layer = layer
+        context.coordinator.loadedURL = url
+        player.playImmediately(atRate: Float(speed))
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.layer?.frame = nsView.bounds
+        if context.coordinator.loadedURL != url {
+            context.coordinator.looper?.disableLooping()
+            context.coordinator.player?.removeAllItems()
+            let item = AVPlayerItem(url: url)
+            if let player = context.coordinator.player {
+                context.coordinator.looper = AVPlayerLooper(player: player, templateItem: item)
+                player.playImmediately(atRate: Float(speed))
+            }
+            context.coordinator.loadedURL = url
+        } else if let player = context.coordinator.player, abs(Double(player.rate) - speed) > 0.05 {
+            player.playImmediately(atRate: Float(speed))
+        }
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.player?.pause()
+        coordinator.looper?.disableLooping()
+        coordinator.player?.removeAllItems()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var player: AVQueuePlayer?
+        var looper: AVPlayerLooper?
+        var layer: AVPlayerLayer?
+        var loadedURL: URL?
+    }
+}
 
 struct EffectsAndDisplayView: View {
     @ObservedObject var manager: WallpaperManager
@@ -332,6 +389,13 @@ struct EffectsAndDisplayView: View {
         ZStack {
             if liveAnimatedPreview, let active, active.kind == .shader {
                 LiveShaderMiniPreview(config: active.shaderConfig ?? ShaderWallpaperConfig())
+            } else if liveAnimatedPreview, let active, active.kind == .video, let url = manager.storage.videoURL(for: active) {
+                LiveVideoPreviewSurface(url: url, speed: manager.settings.playbackSpeed)
+                    .blur(radius: fx.blurRadius * 0.65)
+                    .saturation(fx.saturation)
+                    .brightness(fx.brightness)
+                    .contrast(fx.contrast)
+                    .hueRotation(.radians(fx.hue))
             } else if let thumb {
                 Image(nsImage: thumb)
                     .resizable()

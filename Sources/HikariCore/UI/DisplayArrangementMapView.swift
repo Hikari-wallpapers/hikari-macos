@@ -36,6 +36,12 @@ struct DisplayArrangementMapView: View {
                         // Flip Y axis (AppKit bottom-left -> SwiftUI top-left)
                         let y = originY + (bounds.maxY - screen.frame.maxY) * scale
                         let item = manager.wallpaperForScreen(screen)
+                        let activePlaylistID = manager.settings.displayMode == .perDisplay
+                            ? manager.settings.perDisplayPlaylistIDs[id]
+                            : manager.settings.activePlaylistID
+                        let activePlaylist = activePlaylistID.flatMap { pid in
+                            manager.playlists.first(where: { $0.id == pid })
+                        }
                         let isSelected = (selectedScreenID == id) || (selectedScreenID == nil && index == 0)
                         let isDrop = dropHoverScreenID == id
 
@@ -55,12 +61,22 @@ struct DisplayArrangementMapView: View {
                             )
 
                             VStack(spacing: 2) {
-                                Text("\(index + 1)")
-                                    .font(.caption.weight(.bold))
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(.ultraThinMaterial, in: Capsule())
-                                    .foregroundStyle(.white)
+                                HStack(spacing: 4) {
+                                    Text("\(index + 1)")
+                                        .font(.caption.weight(.bold))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(.ultraThinMaterial, in: Capsule())
+                                        .foregroundStyle(.white)
+                                    if let pl = activePlaylist {
+                                        Label(pl.formattedInterval, systemImage: "play.fill")
+                                            .font(.system(size: 8, weight: .semibold))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2)
+                                            .background(Color.green.opacity(0.75), in: Capsule())
+                                            .foregroundStyle(.white)
+                                    }
+                                }
                                 Text(screen.localizedName)
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.white)

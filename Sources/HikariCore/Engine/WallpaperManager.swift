@@ -1146,12 +1146,18 @@ public final class WallpaperManager: ObservableObject {
     }
 
     private func syncSharedWidgetState() {
+        let sc = activeWallpaper?.shaderConfig
         let state = SharedWidgetState(
             activeName: activeWallpaper?.name ?? "Hikari",
             isPaused: isEffectivelyPaused,
             isMuted: settings.isMuted,
             dominantHex: activeWallpaper?.dominantHex,
             activePlaylistName: activePlaylist?.name,
+            shaderType: sc?.shaderType.rawValue,
+            primaryHex: sc?.primaryHex,
+            secondaryHex: sc?.secondaryHex,
+            accentHex: sc?.accentHex,
+            shaderSpeed: sc?.speed,
             updatedAt: Date()
         )
         storage.writeSharedWidgetState(state)

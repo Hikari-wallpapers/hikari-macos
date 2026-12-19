@@ -33,6 +33,11 @@ struct SharedWidgetState: Codable, Sendable {
     var isMuted: Bool
     var dominantHex: String?
     var activePlaylistName: String?
+    var shaderType: String? = nil
+    var primaryHex: String? = nil
+    var secondaryHex: String? = nil
+    var accentHex: String? = nil
+    var shaderSpeed: Double? = nil
     var updatedAt: Date
 }
 
