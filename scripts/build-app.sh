@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Hikari"
-VERSION="${HIKARI_VERSION:-1.4.0}"
-BUILD_NUMBER="${HIKARI_BUILD_NUMBER:-5}"
+VERSION="${HIKARI_VERSION:-1.5.0}"
+BUILD_NUMBER="${HIKARI_BUILD_NUMBER:-6}"
 FEED_URL="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/Hikari-wallpapers/hikari-macos/main/appcast.xml}"
 PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-r/Ea0N7nRTfkW8rXOjMT+VVLMPt+90oinJGn5L1BF3Y=}"
 APP_BUNDLE="$ROOT_DIR/$APP_NAME.app"

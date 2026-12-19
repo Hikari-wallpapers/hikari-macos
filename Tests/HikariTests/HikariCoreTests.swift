@@ -345,4 +345,19 @@ final class HikariCoreTests: XCTestCase {
     func testAllAtmosphericParticleStylesLocalized() {
         XCTAssertEqual(AtmosphericParticleStyle.allCases.count, 5)
     }
+
+    func testCommunityMetalShadersCompileWhenCatalogPresent() throws {
+        let dir = URL(fileURLWithPath: "/Users/osman-nyri/Проекты/Hikari/hikari-catalog/shaders")
+        guard FileManager.default.fileExists(atPath: dir.path) else {
+            return // Skip cleanly on CI runners without sibling repo
+        }
+        let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension.lowercased() == "metal" }
+        XCTAssertGreaterThanOrEqual(files.count, 5)
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            let err = MetalShaderWallpaperView.validateCustomMetalSource(source)
+            XCTAssertNil(err, "Shader \(file.lastPathComponent) failed to compile: \(err ?? "")")
+        }
+    }
 }

@@ -2,6 +2,15 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [1.5.0] - 2026-12-19
+
+### Added
+- **1-click community `.metal` shader downloads** directly inside `DiscoverView` with live Metal compilation validation before adding to Gallery.
+- **4 new community shaders** in `hikari-catalog/shaders/` (*Prism Waves*, *Matrix Rain*, *Orbital Rings*, *Northern Ember*) alongside *Sunset Pulse* (**5 total community shaders**, 14 entries in `catalog.json`).
+- **Branded Retina Aurora DMG background** generator (`scripts/generate-dmg-bg.swift`) integrated into `scripts/package-dmg.sh`.
+- **Landing page v1.5.0** in `hikari-site` with copy-to-clipboard Homebrew command and updated showcase.
+- Added automated Metal compilation test covering all community `.metal` shaders when present.
+
 ## [1.4.0] - 2026-12-19
 
 ### Added

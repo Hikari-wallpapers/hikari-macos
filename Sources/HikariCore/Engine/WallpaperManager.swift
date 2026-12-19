@@ -613,6 +613,35 @@ public final class WallpaperManager: ObservableObject {
             return
         }
 
+        if entry.videoURLString.lowercased().hasSuffix(".metal"), let url = entry.videoURL {
+            Task { [weak self] in
+                guard let self else { return }
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: url)
+                    guard let source = String(data: data, encoding: .utf8) else {
+                        self.showStatus(L10n.t("Не удалось прочитать файл шейдера", "Failed to read shader file"))
+                        return
+                    }
+                    if let err = MetalShaderWallpaperView.validateCustomMetalSource(source) {
+                        self.showStatus(L10n.t("Ошибка компиляции шейдера: \(err)", "Shader compile error: \(err)"))
+                        return
+                    }
+                    let cfg = ShaderWallpaperConfig(
+                        shaderType: .aurora,
+                        speed: 1.0,
+                        primaryHex: entry.dominantHex ?? "#0B132B",
+                        secondaryHex: "#31E981",
+                        accentHex: "#7C9CFF",
+                        customMetalSource: source
+                    )
+                    self.addCustomMetalShader(name: entry.name.replacingOccurrences(of: " (.metal)", with: ""), config: cfg)
+                } catch {
+                    self.showStatus(L10n.t("Ошибка загрузки шейдера: \(error.localizedDescription)", "Shader download failed: \(error.localizedDescription)"))
+                }
+            }
+            return
+        }
+
         catalogService.download(entry: entry) { [weak self] item in
             guard let self else { return }
             if let item {

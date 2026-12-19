@@ -97,6 +97,7 @@ struct DiscoverView: View {
     private func catalogCard(_ entry: CatalogWallpaperEntry) -> some View {
         let progress = catalog.activeDownloadProgress[entry.id]
         let isBuiltInShader = entry.videoURLString.hasPrefix("hikari://builtin/")
+        let isRemoteMetal = entry.videoURLString.lowercased().hasSuffix(".metal")
 
         return VStack(alignment: .leading, spacing: 8) {
             ZStack {
@@ -147,7 +148,7 @@ struct DiscoverView: View {
                     }
                     .controlSize(.mini)
                 } else {
-                    Button(isBuiltInShader ? L10n.t("Применить", "Apply") : L10n.t("Скачать", "Download")) {
+                    Button(isBuiltInShader ? L10n.t("Применить", "Apply") : (isRemoteMetal ? L10n.t("Добавить шейдер", "Add Shader") : L10n.t("Скачать", "Download"))) {
                         manager.downloadCatalogEntry(entry)
                     }
                     .buttonStyle(.borderedProminent)
