@@ -543,7 +543,7 @@ struct AppSettings: Codable, Equatable, Sendable {
     var hotkeys: [String: HotkeyBinding] = [:]
     var hasCompletedOnboarding: Bool = false
     var appLanguage: AppLanguage = .system
-    var catalogURLString: String = "https://raw.githubusercontent.com/OsmanMuspaev/hikari-catalog/main/catalog.json"
+    var catalogURLString: String = "https://raw.githubusercontent.com/Hikari-wallpapers/hikari-catalog/main/catalog.json"
     var autoSwitchMonitorProfiles: Bool = false
     var monitorProfiles: [MonitorLayoutProfile] = []
     var activeWallpaperID: UUID? = WallpaperItem.builtInStarlightID
@@ -617,7 +617,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         hasCompletedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedOnboarding) ?? false
         appLanguage = try c.decodeIfPresent(AppLanguage.self, forKey: .appLanguage) ?? .system
         catalogURLString = try c.decodeIfPresent(String.self, forKey: .catalogURLString)
-            ?? "https://raw.githubusercontent.com/OsmanMuspaev/hikari-catalog/main/catalog.json"
+            ?? "https://raw.githubusercontent.com/Hikari-wallpapers/hikari-catalog/main/catalog.json"
         autoSwitchMonitorProfiles = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchMonitorProfiles) ?? false
         monitorProfiles = try c.decodeIfPresent([MonitorLayoutProfile].self, forKey: .monitorProfiles) ?? []
         activeWallpaperID = try c.decodeIfPresent(UUID.self, forKey: .activeWallpaperID) ?? WallpaperItem.builtInStarlightID

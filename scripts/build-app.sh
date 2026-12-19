@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="Hikari"
 VERSION="${HIKARI_VERSION:-1.2.0}"
 BUILD_NUMBER="${HIKARI_BUILD_NUMBER:-3}"
-FEED_URL="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/OsmanMuspaev/Hikari/main/appcast.xml}"
+FEED_URL="${SPARKLE_FEED_URL:-https://raw.githubusercontent.com/Hikari-wallpapers/hikari-macos/main/appcast.xml}"
 PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-}"
 APP_BUNDLE="$ROOT_DIR/$APP_NAME.app"
 

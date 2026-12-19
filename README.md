@@ -1,6 +1,6 @@
 # Hikari
 
-[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)](https://github.com/OsmanMuspaev/Hikari)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple)](https://github.com/Hikari-wallpapers/hikari-macos)
 [![Swift 6](https://img.shields.io/badge/Swift-6%20(v5%20mode)-F05138?logo=swift&logoColor=white)](https://swift.org)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -24,8 +24,8 @@
 ## Build & Install
 
 ```bash
-git clone https://github.com/OsmanMuspaev/Hikari.git
-cd Hikari
+git clone https://github.com/Hikari-wallpapers/hikari-macos.git
+cd hikari-macos
 
 swift test
 ./scripts/build-app.sh
