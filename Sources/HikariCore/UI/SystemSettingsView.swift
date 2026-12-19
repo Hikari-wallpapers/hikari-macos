@@ -70,6 +70,8 @@ struct SystemSettingsView: View {
     @State private var showSaveProfileAlert = false
     @State private var hotkeyError: String? = nil
     @State private var showUpdateNotice = false
+    @State private var guardPolicy: PerformanceGuardPolicy = .balanced
+    @State private var healthSummary: String? = nil
 
     var body: some View {
         Form {
@@ -252,6 +254,39 @@ struct SystemSettingsView: View {
 
                 Divider()
 
+                let guardBudget = PerformanceGuardService.currentBudget(
+                    policy: guardPolicy,
+                    isOnBattery: manager.powerSnapshot.isOnBattery,
+                    batteryLevelPercent: manager.powerSnapshot.batteryLevelPercent,
+                    appCPUUsagePercent: metrics.snapshot.cpuPercent
+                )
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(L10n.t("Performance Guard (политика)", "Performance Guard policy"))
+                            .font(.subheadline.weight(.medium))
+                        Spacer()
+                        Picker("", selection: $guardPolicy) {
+                            ForEach(PerformanceGuardPolicy.allCases) { p in
+                                Text(p.displayName).tag(p)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 140)
+                    }
+                    Text(
+                        guardBudget.shouldPause
+                            ? L10n.t("Рекомендация: пауза (\(guardBudget.reason))", "Recommended: Pause (\(guardBudget.reason))")
+                            : L10n.t(
+                                "Бюджет: до \(guardBudget.maxFPS) fps • масштаб \(Int(guardBudget.resolutionScale * 100))% • частицы: \(guardBudget.allowParticles ? "вкл" : "выкл")",
+                                "Budget: up to \(guardBudget.maxFPS) fps • scale \(Int(guardBudget.resolutionScale * 100))% • particles: \(guardBudget.allowParticles ? "on" : "off")"
+                            )
+                    )
+                    .font(.caption)
+                    .foregroundStyle(guardBudget.shouldPause ? .orange : .secondary)
+                }
+
+                Divider()
+
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L10n.t("Приложения-исключения (автопауза при фокусе):", "Excluded apps (auto-pause when active):"))
                         .font(.subheadline.weight(.medium))
@@ -355,9 +390,30 @@ struct SystemSettingsView: View {
                 HStack {
                     Button(L10n.t("Открыть папку в Finder", "Open in Finder")) { manager.openLibraryInFinder() }
                     Button(L10n.t("Очистить кэш", "Clear Cache")) { manager.clearCaches() }
+                    Button(L10n.t("Проверить здоровье", "Scan Health")) {
+                        let mediaDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                            .appendingPathComponent("Hikari/Wallpapers", isDirectory: true)
+                        let report = LibraryIntegrityService.scan(items: manager.wallpapers, mediaDirectory: mediaDir)
+                        if report.isHealthy {
+                            healthSummary = L10n.t(
+                                "Библиотека здорова: \(report.scannedCount) элементов, дубликатов и потерь нет.",
+                                "Library healthy: \(report.scannedCount) items, no missing files or duplicates."
+                            )
+                        } else {
+                            healthSummary = L10n.t(
+                                "Отсутствует: \(report.missingItemIDs.count) • дубликатов: \(report.duplicateGroups.count) (\(report.formattedReclaimable)) • сирот: \(report.orphanFiles.count)",
+                                "Missing: \(report.missingItemIDs.count) • duplicates: \(report.duplicateGroups.count) (\(report.formattedReclaimable)) • orphans: \(report.orphanFiles.count)"
+                            )
+                        }
+                    }
                     Spacer()
                     Button(L10n.t("Экспорт бэкапа…", "Export Backup…")) { manager.exportBackupViaPanel() }
                     Button(L10n.t("Импорт бэкапа…", "Import Backup…")) { manager.importBackupViaPanel() }
+                }
+                if let healthSummary {
+                    Text(healthSummary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -375,7 +431,7 @@ struct SystemSettingsView: View {
             Button(L10n.t("Отмена", "Cancel"), role: .cancel) {}
             Button(L10n.t("Сохранить", "Save")) { manager.saveCurrentMonitorProfile(name: newProfileName) }
         }
-        .alert("Hikari 1.2.0", isPresented: $showUpdateNotice) {
+        .alert("Hikari 3.5.0", isPresented: $showUpdateNotice) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(L10n.t(

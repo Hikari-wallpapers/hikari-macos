@@ -553,4 +553,121 @@ final class HikariCoreTests: XCTestCase {
         XCTAssertEqual(candidates.count, 1)
         XCTAssertGreaterThan(BatchOptimizerService.totalEstimatedSavings(for: candidates), 80 * 1024 * 1024)
     }
+
+    func testPerformanceGuardPoliciesAndThermalPause() {
+        let critical = PerformanceGuardService.evaluate(
+            input: PerformanceGuardInput(thermalState: .critical),
+            policy: .ultra
+        )
+        XCTAssertTrue(critical.shouldPause)
+        XCTAssertEqual(critical.maxFPS, 0)
+
+        let lowBatt = PerformanceGuardService.evaluate(
+            input: PerformanceGuardInput(isOnBattery: true, batteryLevelPercent: 8),
+            policy: .balanced
+        )
+        XCTAssertTrue(lowBatt.shouldPause)
+        XCTAssertEqual(lowBatt.reason, "critical_battery")
+
+        let nominalUltra = PerformanceGuardService.evaluate(
+            input: PerformanceGuardInput(thermalState: .nominal, isOnBattery: false),
+            policy: .ultra
+        )
+        XCTAssertFalse(nominalUltra.shouldPause)
+        XCTAssertEqual(nominalUltra.maxFPS, 120)
+        XCTAssertTrue(nominalUltra.allowParticles)
+    }
+
+    func testSmartCollectionEngineFiltersAndParsesResolution() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let uhd = WallpaperItem(
+            id: UUID(), name: "Tokyo 4K", fileName: "tokyo.mp4", kind: .video,
+            isBuiltIn: false, isFavorite: true, tags: ["Night", "City"],
+            isDarkTone: true, resolution: "3840x2160",
+            addedAt: now.addingTimeInterval(-3600)
+        )
+        let hd = WallpaperItem(
+            id: UUID(), name: "Forest HD", fileName: "forest.mp4", kind: .video,
+            isBuiltIn: false, isFavorite: false, tags: ["Nature"],
+            isDarkTone: false, resolution: "1920x1080",
+            addedAt: now.addingTimeInterval(-20 * 86_400)
+        )
+        let shader = WallpaperItem.builtInShaders[0]
+        let items = [uhd, hd, shader]
+
+        let uhdPreset = SmartCollectionEngine.builtInPresets.first { $0.id == "uhd_videos" }!
+        XCTAssertEqual(SmartCollectionEngine.filter(items: items, collection: uhdPreset, now: now).map(\.id), [uhd.id])
+
+        let recentPreset = SmartCollectionEngine.builtInPresets.first { $0.id == "recently_added" }!
+        XCTAssertEqual(SmartCollectionEngine.filter(items: items, collection: recentPreset, now: now).map(\.id), [uhd.id])
+
+        let anyCollection = SmartCollection(
+            id: "custom",
+            name: "Custom",
+            combinator: .any,
+            rules: [
+                SmartCollectionRule(requiredTag: "nature"),
+                SmartCollectionRule(mediaKinds: [.shader])
+            ]
+        )
+        XCTAssertEqual(SmartCollectionEngine.filter(items: items, collection: anyCollection, now: now).count, 2)
+    }
+
+    func testHikariURLRouterParsesCommandsAndRoundTrips() {
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://next")!), .success(.next))
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://previous")!), .success(.previous))
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://preset/night")!), .success(.preset(name: "night")))
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://wallpaper/abc-123")!), .success(.wallpaper(id: "abc-123")))
+
+        let built = HikariURLRouter.buildURL(for: .preset(name: "focus"))!
+        XCTAssertEqual(HikariURLRouter.parse(built), .success(.preset(name: "focus")))
+    }
+
+    func testHikariURLRouterRejectsInvalidInputs() {
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "https://example.com/next")!), .failure(.invalidScheme("https")))
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://preset")!), .failure(.missingArgument("preset")))
+        XCTAssertEqual(HikariURLRouter.parse(URL(string: "hikari://unknown")!), .failure(.unknownCommand("unknown")))
+    }
+
+    func testLibraryIntegrityDetectsMissingDuplicatesAndOrphans() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("HikariIntegrity-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let payload = Data(repeating: 0xAB, count: 2048)
+        try payload.write(to: tempDir.appendingPathComponent("a.mp4"))
+        try payload.write(to: tempDir.appendingPathComponent("b.mp4"))
+        try Data(repeating: 0x01, count: 128).write(to: tempDir.appendingPathComponent("orphan.mp4"))
+
+        let itemA = WallpaperItem(id: UUID(), name: "A", fileName: "a.mp4", kind: .video, isBuiltIn: false, isFavorite: false)
+        let itemB = WallpaperItem(id: UUID(), name: "B", fileName: "b.mp4", kind: .video, isBuiltIn: false, isFavorite: false)
+        let itemMissing = WallpaperItem(id: UUID(), name: "Missing", fileName: "gone.mp4", kind: .video, isBuiltIn: false, isFavorite: false)
+
+        let report = LibraryIntegrityService.scan(items: [itemA, itemB, itemMissing], mediaDirectory: tempDir)
+        XCTAssertFalse(report.isHealthy)
+        XCTAssertEqual(report.missingItemIDs, [itemMissing.id])
+        XCTAssertEqual(report.duplicateGroups.count, 1)
+        XCTAssertEqual(report.totalReclaimableBytes, 2048)
+        XCTAssertEqual(report.orphanFiles, ["orphan.mp4"])
+    }
+
+    func testShaderPresetLibraryAppliesMoodPreset() {
+        let base = ShaderWallpaperConfig(shaderType: .aurora, speed: 1.0, primaryHex: "#000000", secondaryHex: "#111111", accentHex: "#222222")
+        let neon = ShaderPresetLibrary.allMoods.first { $0.id == "neon_pulse" }!
+        let updated = neon.applying(to: base)
+        XCTAssertEqual(updated.speed, 1.35)
+        XCTAssertEqual(updated.accentHex, "#00F5D4")
+        XCTAssertEqual(updated.shaderType, .aurora)
+    }
+
+    func testShaderSourceValidationCatchesErrorsAndWarnings() {
+        let bad = ShaderPresetLibrary.validateMetalSource("float4 foo() { return 0;")
+        XCTAssertFalse(bad.isValid)
+        XCTAssertTrue(bad.errors.contains { $0.contains("fragment") })
+        XCTAssertTrue(bad.errors.contains { $0.contains("Unbalanced") })
+
+        let goodWithWarn = ShaderPresetLibrary.validateMetalSource("fragment float4 main_frag() { while (false) {} return float4(1); }")
+        XCTAssertTrue(goodWithWarn.isValid)
+        XCTAssertTrue(goodWithWarn.warnings.contains { $0.contains("while") })
+    }
 }

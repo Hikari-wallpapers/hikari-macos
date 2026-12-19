@@ -2,6 +2,16 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [3.5.0] - 2026-12-20
+
+### Added
+- **Performance Guard (`PerformanceGuardService`)**: thermal, low-power mode, battery, and CPU pressure evaluator with `Ultra`, `Balanced`, and `Battery Saver` policies; computes dynamic FPS caps, resolution scale, particle allowance, and pause recommendations. Wired into `SystemSettingsView`.
+- **Smart Collections (`SmartCollectionEngine`)**: non-destructive rule-based collections (`AND`/`OR`) with built-in presets (*Favorites*, *Metal Shaders*, *Dark & Calm*, *4K+ Videos*, *Recently Added*) and resolution width parsing (`4K`/`8K`/`WxH`).
+- **Typed Deep-Link Router (`HikariURLRouter`)**: centralized parser & URL builder for `hikari://` commands (`next`, `prev`, `pause`, `resume`, `toggle`, `mute`, `unmute`, `preset/<name>`, `wallpaper/<id>`, `hud`, `sync-icloud`, `clean-cache`, `diagnostics`).
+- **Library Integrity Scanner (`LibraryIntegrityService`)**: detects missing files, exact byte-size + SHA-256 duplicates with reclaimable size calculation, and orphan files in the media directory. Wired as a one-click *Scan Health* button in `SystemSettingsView`.
+- **Shader Mood Presets & Source Validator (`ShaderPresetLibrary`)**: 5 curated shader mood presets (*Calm Night*, *Neon Pulse*, *Minimal Ambient*, *Golden Hour*, *Arctic Mint*) and static source safety checks for `fragment` entry points, balanced braces, `while` loops, and `discard_fragment()`.
+- Expanded `HikariCoreTests` to **40 unit tests**.
+
 ## [3.0.0] - 2026-12-20
 
 ### Added
