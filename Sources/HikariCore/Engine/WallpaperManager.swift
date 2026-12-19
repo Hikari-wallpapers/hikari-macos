@@ -39,8 +39,12 @@ public final class WallpaperManager: ObservableObject {
     let weatherService: WeatherService
     let nowPlayingService: NowPlayingService
     let safeModeService: SafeModeService
+    let switchHUD = SwitchHUDWindow()
     @Published private(set) var activeRuleNames: [String] = []
     @Published private(set) var didRecoverFromSafeMode: Bool = false
+    @Published private(set) var ruleForcesPause: Bool = false
+    @Published private(set) var ruleExtraDimming: Double = 0.0
+    @Published private(set) var ruleForcedPreset: VisualEffectsSettings? = nil
 
     private let powerMonitor: PowerMonitorService
     private let systemSync: SystemWallpaperSync
@@ -128,7 +132,7 @@ public final class WallpaperManager: ObservableObject {
 
     var isEffectivelyPaused: Bool {
         let snap = powerMonitor.snapshot
-        return isManuallyPaused || isAutoPaused || snap.isScreenAsleep || snap.isSessionInactive
+        return isManuallyPaused || isAutoPaused || ruleForcesPause || snap.isScreenAsleep || snap.isSessionInactive
     }
 
     var powerSnapshot: PowerStateSnapshot {
@@ -157,7 +161,10 @@ public final class WallpaperManager: ObservableObject {
         let muted = ov?.isMuted ?? settings.isMuted
         let volume = ov?.volume ?? settings.volume
         let scaling = ov?.scalingMode ?? settings.scalingMode
-        var effects = ov?.effects ?? settings.effects
+        var effects = ov?.effects ?? ruleForcedPreset ?? settings.effects
+        if ruleExtraDimming > 0 {
+            effects.dimmingOpacity = min(0.75, effects.dimmingOpacity + ruleExtraDimming)
+        }
 
         if settings.disableEffectsOnBattery && powerMonitor.snapshot.isOnBattery {
             effects.blurRadius = 0
@@ -193,6 +200,13 @@ public final class WallpaperManager: ObservableObject {
             settings.perDisplayWallpaperIDs[screenID] = item.id
         } else {
             settings.activeWallpaperID = item.id
+        }
+        if settings.showSwitchHUD {
+            switchHUD.show(
+                title: item.name,
+                subtitle: activePlaylist?.name,
+                thumbnail: thumbnailService.thumbnail(for: item)
+            )
         }
     }
 
@@ -822,17 +836,23 @@ public final class WallpaperManager: ObservableObject {
     func evaluateRules() {
         guard !settings.automationRules.isEmpty else {
             if !activeRuleNames.isEmpty { activeRuleNames = [] }
+            ruleForcesPause = false
+            ruleExtraDimming = 0.0
+            ruleForcedPreset = nil
             return
         }
         let ctx = RuleEvaluationContext(
             isOnBattery: powerMonitor.snapshot.isOnBattery,
-            batteryLevelPercent: nil,
+            batteryLevelPercent: powerMonitor.snapshot.batteryLevelPercent,
             isNightTime: settings.daySchedule.period() == .night,
             screenCount: connectedScreens.count,
             frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         )
         let eval = RulesEngine.evaluate(rules: settings.automationRules, context: ctx)
         activeRuleNames = eval.matchedRuleNames
+        ruleForcesPause = eval.shouldPause
+        ruleExtraDimming = eval.extraDimming ?? 0.0
+        ruleForcedPreset = eval.forcedPreset
         if let fps = eval.forcedShaderFPS {
             for window in windows.values { window.applyShaderPreferredFPS(fps) }
         }
@@ -840,6 +860,27 @@ public final class WallpaperManager: ObservableObject {
            wid != settings.activeWallpaperID,
            let item = wallpapers.first(where: { $0.id == wid }) {
             selectWallpaper(item, stopPlaylist: false)
+        }
+        applyVisualParametersToAllWindows()
+        updatePlaybackState()
+    }
+
+    func syncWithiCloudNow() {
+        if let remote = iCloudSyncService.pull() {
+            let local = SyncConfigEnvelope(updatedAt: Date.distantPast, deviceName: Host.current().localizedName ?? "Mac", settings: settings, playlists: playlists)
+            let winner = iCloudSyncService.resolveConflict(local: local, remote: remote)
+            if winner.updatedAt == remote.updatedAt {
+                self.settings = winner.settings
+                self.playlists = winner.playlists
+                storage.savePlaylists(winner.playlists)
+                showStatus(L10n.t("Загружены настройки из iCloud Drive", "Synced settings from iCloud Drive"))
+                return
+            }
+        }
+        if iCloudSyncService.push(settings: settings, playlists: playlists) {
+            showStatus(L10n.t("Настройки сохранены в iCloud Drive", "Saved settings to iCloud Drive"))
+        } else {
+            showStatus(L10n.t("iCloud Drive недоступен на этом Mac", "iCloud Drive is unavailable on this Mac"))
         }
     }
 
@@ -1435,6 +1476,18 @@ public final class WallpaperManager: ObservableObject {
             .debounce(for: .milliseconds(60), scheduler: RunLoop.main)
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
+
+        weatherService.$current
+            .sink { [weak self] _ in
+                self?.refreshDesktopWidgets()
+            }
+            .store(in: &cancellables)
+
+        nowPlayingService.$track
+            .sink { [weak self] _ in
+                self?.refreshDesktopWidgets()
             }
             .store(in: &cancellables)
     }

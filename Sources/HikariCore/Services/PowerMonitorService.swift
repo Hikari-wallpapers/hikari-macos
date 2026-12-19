@@ -4,6 +4,7 @@ import IOKit.ps
 
 struct PowerStateSnapshot: Equatable {
     var isOnBattery: Bool = false
+    var batteryLevelPercent: Int? = nil
     var isLowPowerMode: Bool = false
     var isThermalThrottled: Bool = false
     var isScreenAsleep: Bool = false
@@ -38,7 +39,9 @@ final class PowerMonitorService {
     private var dncTokens: [NSObjectProtocol] = []
 
     init() {
-        snapshot.isOnBattery = Self.queryIsOnBattery()
+        let power = Self.queryPowerInfo()
+        snapshot.isOnBattery = power.isOnBattery
+        snapshot.batteryLevelPercent = power.levelPercent
         snapshot.isLowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         snapshot.isThermalThrottled = Self.queryIsThermalThrottled()
         setupObservers()
@@ -251,9 +254,10 @@ final class PowerMonitorService {
             guard let ctx else { return }
             let monitor = Unmanaged<PowerMonitorService>.fromOpaque(ctx).takeUnretainedValue()
             Task { @MainActor in
-                let onBattery = PowerMonitorService.queryIsOnBattery()
-                if monitor.snapshot.isOnBattery != onBattery {
-                    monitor.snapshot.isOnBattery = onBattery
+                let power = PowerMonitorService.queryPowerInfo()
+                if monitor.snapshot.isOnBattery != power.isOnBattery || monitor.snapshot.batteryLevelPercent != power.levelPercent {
+                    monitor.snapshot.isOnBattery = power.isOnBattery
+                    monitor.snapshot.batteryLevelPercent = power.levelPercent
                     monitor.notifyChanged()
                 }
             }
@@ -292,12 +296,24 @@ final class PowerMonitorService {
         onStateChanged?(snapshot)
     }
 
-    private static func queryIsOnBattery() -> Bool {
-        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-              let type = IOPSGetProvidingPowerSourceType(snapshot)?.takeRetainedValue() as String? else {
-            return false
+    private static func queryPowerInfo() -> (isOnBattery: Bool, levelPercent: Int?) {
+        guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue() else {
+            return (false, nil)
         }
-        return type == kIOPSBatteryPowerValue
+        let type = IOPSGetProvidingPowerSourceType(snapshot)?.takeRetainedValue() as String?
+        let onBattery = (type == kIOPSBatteryPowerValue)
+        var pct: Int? = nil
+        if let list = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] {
+            for ps in list {
+                if let desc = IOPSGetPowerSourceDescription(snapshot, ps)?.takeUnretainedValue() as? [String: Any],
+                   let cur = desc[kIOPSCurrentCapacityKey] as? Int,
+                   let maxCap = desc[kIOPSMaxCapacityKey] as? Int, maxCap > 0 {
+                    pct = Int((Double(cur) / Double(maxCap) * 100.0).rounded())
+                    break
+                }
+            }
+        }
+        return (onBattery, pct)
     }
 
     private static func queryIsThermalThrottled() -> Bool {

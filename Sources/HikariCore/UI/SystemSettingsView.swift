@@ -314,6 +314,34 @@ struct SystemSettingsView: View {
                     .frame(width: 110)
                 }
                 Toggle(L10n.t("iCloud Drive синхронизация конфигов (опционально)", "iCloud Drive config sync (optional)"), isOn: $manager.settings.iCloudSyncEnabled)
+                Toggle(L10n.t("Показывать всплывающий HUD при смене обоев", "Show Switch HUD on wallpaper change"), isOn: $manager.settings.showSwitchHUD)
+                HStack {
+                    if manager.settings.iCloudSyncEnabled {
+                        Button(L10n.t("Синхронизировать iCloud сейчас", "Sync iCloud Now")) {
+                            manager.syncWithiCloudNow()
+                        }
+                        .controlSize(.small)
+                    }
+                    Button(L10n.t("Копировать диагностику (Issue)", "Copy Diagnostics Report")) {
+                        let report = DiagnosticsService.buildMarkdownReport(
+                            screenCount: manager.connectedScreens.count,
+                            activeDecoderCount: manager.activeDecoderCount,
+                            wallpaperCount: manager.wallpapers.count,
+                            playlistCount: manager.playlists.count,
+                            activeRulesCount: manager.activeRuleNames.count,
+                            cacheLimitMB: manager.settings.maxCacheSizeMB,
+                            isOnBattery: manager.powerSnapshot.isOnBattery,
+                            batteryPercent: manager.powerSnapshot.batteryLevelPercent,
+                            thermalState: ProcessInfo.processInfo.thermalState,
+                            cpuPercent: metrics.snapshot.cpuPercent,
+                            memoryMB: metrics.snapshot.memoryMB
+                        )
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(report, forType: .string)
+                        manager.showStatus(L10n.t("Диагностика скопирована в буфер обмена", "Diagnostics copied to clipboard"))
+                    }
+                    .controlSize(.small)
+                }
                 HStack {
                     Text(L10n.t("Обоев в библиотеке", "Wallpapers"))
                     Spacer()

@@ -477,4 +477,80 @@ final class HikariCoreTests: XCTestCase {
         XCTAssertTrue(decoded.scenes.isEmpty)
         XCTAssertTrue(decoded.automationRules.isEmpty)
     }
+
+    func testRulesEngineCombinedAndOrWithBatteryPercent() {
+        let rules = [
+            AutomationRule(
+                name: "Night Low Battery",
+                condition: .nightTime,
+                combinator: .and,
+                secondaryCondition: .batteryBelow30,
+                action: .setDimming40
+            ),
+            AutomationRule(
+                name: "Either Rule",
+                condition: .externalDisplayConnected,
+                combinator: .or,
+                secondaryCondition: .onAC,
+                action: .applyPresetFocus
+            )
+        ]
+        let ctxLow = RuleEvaluationContext(isOnBattery: true, batteryLevelPercent: 18, isNightTime: true, screenCount: 1, frontmostBundleID: nil)
+        let rLow = RulesEngine.evaluate(rules: rules, context: ctxLow)
+        XCTAssertEqual(rLow.extraDimming, 0.4)
+        XCTAssertNil(rLow.forcedPreset)
+
+        let ctxHigh = RuleEvaluationContext(isOnBattery: true, batteryLevelPercent: 80, isNightTime: true, screenCount: 2, frontmostBundleID: nil)
+        let rHigh = RulesEngine.evaluate(rules: rules, context: ctxHigh)
+        XCTAssertNil(rHigh.extraDimming)
+        XCTAssertEqual(rHigh.forcedPreset, .calmFocus)
+    }
+
+    func testFFTFrameComputesEnergyOnSineWave() {
+        let sr: Float = 48_000
+        let freq: Float = 120 // Bass
+        let samples = (0..<512).map { i -> Float in
+            sin(2.0 * Float.pi * freq * Float(i) / sr)
+        }
+        let frame = AudioAnalyzerService.computeFFTFrame(samples: samples, sampleRate: sr)
+        XCTAssertEqual(frame.bands.count, 48)
+        XCTAssertGreaterThan(frame.bass, frame.treble)
+        XCTAssertGreaterThan(frame.energy, 0.01)
+    }
+
+    func testiCloudSyncConflictResolutionPicksNewer() {
+        let older = SyncConfigEnvelope(updatedAt: Date(timeIntervalSince1970: 100), deviceName: "Mac1", settings: AppSettings(), playlists: [])
+        let newer = SyncConfigEnvelope(updatedAt: Date(timeIntervalSince1970: 200), deviceName: "Mac2", settings: AppSettings(), playlists: [])
+        XCTAssertEqual(iCloudSyncService.resolveConflict(local: older, remote: newer).deviceName, "Mac2")
+        XCTAssertEqual(iCloudSyncService.resolveConflict(local: newer, remote: older).deviceName, "Mac2")
+    }
+
+    @MainActor
+    func testDiagnosticsReportContainsVersionAndMetrics() {
+        let md = DiagnosticsService.buildMarkdownReport(
+            appVersion: "3.0.0",
+            screenCount: 2,
+            activeDecoderCount: 1,
+            wallpaperCount: 12,
+            playlistCount: 3,
+            activeRulesCount: 1,
+            cacheLimitMB: 256,
+            isOnBattery: true,
+            batteryPercent: 72,
+            thermalState: .nominal,
+            cpuPercent: 3.4,
+            memoryMB: 118
+        )
+        XCTAssertTrue(md.contains("3.0.0"))
+        XCTAssertTrue(md.contains("72%"))
+        XCTAssertTrue(md.contains("256 MB"))
+    }
+
+    func testBatchOptimizerEstimatesSavings() {
+        let heavy = WallpaperItem(id: UUID(), name: "Big 4K", fileName: "big.mp4", kind: .video, isBuiltIn: false, isFavorite: false, fileSizeBytes: 200 * 1024 * 1024)
+        let small = WallpaperItem(id: UUID(), name: "Small", fileName: "s.mp4", kind: .video, isBuiltIn: false, isFavorite: false, fileSizeBytes: 10 * 1024 * 1024)
+        let candidates = BatchOptimizerService.findCandidates(in: [heavy, small])
+        XCTAssertEqual(candidates.count, 1)
+        XCTAssertGreaterThan(BatchOptimizerService.totalEstimatedSavings(for: candidates), 80 * 1024 * 1024)
+    }
 }

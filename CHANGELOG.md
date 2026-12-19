@@ -2,6 +2,16 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [3.0.0] - 2026-12-20
+
+### Added
+- **v2.1 Core Completion**: real battery % from IOKit, AND/OR combined rules in `RulesEngine`, native translucent `SwitchHUDWindow`, live Combine bindings for Weather/NowPlaying widgets, Open-Meteo city geocoding search, and `iCloudSyncService`.
+- **v2.2 Audio & Media**: real `Accelerate` FFT (`vDSP_fft_zrip`) with Bass/Mid/Treble split, AGC, and beat detection; `ShaderRecorderService` 2.0 (720p–4K + iPhone 9:16 + H.264/HEVC + progress); `BatchOptimizerService` savings estimator.
+- **v2.3 Safety & Diagnostics**: sandboxed `WKWebView` (popup blocking, network toggle, `window.hikariUpdateState`), privacy-safe Markdown `DiagnosticsService` report for GitHub Issues.
+- **v2.4 Ecosystem**: `scripts/hikari-cli.sh` CLI wrapper, 4 new community `.metal` shaders (*Black Hole*, *Liquid Gold*, *Polar Radar*, *Aurora Forest* → **9 community / 18 total catalog entries**), weekly cron URL validation in `hikari-catalog`, expanded `hikari-raycast` scripts.
+- **v3.0 Interactive Web**: bilingual RU/EN landing page with live animated shader preview canvas on `hikari-wallpapers.github.io`.
+- Expanded `HikariCoreTests` to **33 unit tests** compiling all 9 community `.metal` shaders in real Metal.
+
 ## [2.0.0] - 2026-12-20
 
 ### Added

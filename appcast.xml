@@ -5,9 +5,9 @@
     <description>Sparkle update feed template for Hikari macOS app.</description>
     <language>ru</language>
     <item>
-      <title>Version 2.0.0</title>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>2.0.0</sparkle:shortVersionString>
+      <title>Version 3.0.0</title>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>3.0.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <description><![CDATA[
         <ul>
@@ -18,7 +18,7 @@
           <li>Per-wallpaper overrides, обрезка видео / Seamless Loop / HEVC, глобальные хоткеи и Shortcuts</li>
         </ul>
       ]]></description>
-      <enclosure url="https://github.com/Hikari-wallpapers/hikari-macos/releases/download/v2.0.0/Hikari-2.0.0.dmg" type="application/octet-stream" sparkle:edSignature="DaG+V20y7BnBj2PNayN3SwofAXRLEAjd0uPOWmDvAkWtnymmOL6nRAtwPp84pe7LPVDvTqSrGxxO+m4UPRjDCA==" length="42979840" />
+      <enclosure url="https://github.com/Hikari-wallpapers/hikari-macos/releases/download/v3.0.0/Hikari-3.0.0.dmg" type="application/octet-stream" sparkle:edSignature="3JqN5jL1X+F6KFYy8voISSMvkm4hva7w89yD/QKD+c9rofZmQEnXy+19Z/FqPzwdg97c+E4c1l/QpT9yYpSUDw==" length="43019264" />
     </item>
   </channel>
 </rss>

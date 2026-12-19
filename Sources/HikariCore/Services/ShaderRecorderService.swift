@@ -2,14 +2,46 @@ import AppKit
 import AVFoundation
 import Foundation
 
-/// Records any procedural or custom Metal shader into a smooth MP4 video file.
+enum RecorderResolutionPreset: String, CaseIterable, Identifiable, Sendable {
+    case hd720
+    case fullHD1080
+    case qhd1440
+    case uhd4K
+    case iphonePortrait
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .hd720: return "720p"
+        case .fullHD1080: return "1080p"
+        case .qhd1440: return "1440p"
+        case .uhd4K: return "4K"
+        case .iphonePortrait: return "iPhone 9:16"
+        }
+    }
+
+    var size: CGSize {
+        switch self {
+        case .hd720: return CGSize(width: 1280, height: 720)
+        case .fullHD1080: return CGSize(width: 1920, height: 1080)
+        case .qhd1440: return CGSize(width: 2560, height: 1440)
+        case .uhd4K: return CGSize(width: 3840, height: 2160)
+        case .iphonePortrait: return CGSize(width: 1080, height: 1920)
+        }
+    }
+}
+
+/// Records any procedural or custom Metal shader into a smooth MP4/HEVC video file.
 enum ShaderRecorderService {
     static func recordShader(
         config: ShaderWallpaperConfig,
         outputURL: URL,
         size: CGSize = CGSize(width: 1280, height: 720),
         durationSeconds: Double = 6.0,
-        fps: Int = 30
+        fps: Int = 30,
+        useHEVC: Bool = false,
+        onProgress: (@MainActor (Double) -> Void)? = nil
     ) async throws -> URL {
         let width = (Int(size.width) / 2) * 2
         let height = (Int(size.height) / 2) * 2
@@ -17,8 +49,9 @@ enum ShaderRecorderService {
 
         try? FileManager.default.removeItem(at: outputURL)
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
+        let codec: AVVideoCodecType = useHEVC ? .hevc : .h264
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoCodecKey: codec,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height
         ])
@@ -40,6 +73,7 @@ enum ShaderRecorderService {
         let frameDelta = CMTime(value: Int64(timescale) / Int64(max(1, fps)), timescale: timescale)
 
         for i in 0..<totalFrames {
+            try Task.checkCancellation()
             let t = Float(i) / Float(max(1, fps)) * Float(max(0.1, config.speed))
             let nsImage = MetalShaderWallpaperView.renderPreviewImage(config: config, size: CGSize(width: width, height: height), time: t)
             guard let cgImage = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
@@ -66,6 +100,10 @@ enum ShaderRecorderService {
                     let pts = CMTimeMultiply(frameDelta, multiplier: Int32(i))
                     adaptor.append(buffer, withPresentationTime: pts)
                 }
+            }
+            if let onProgress {
+                let p = Double(i + 1) / Double(totalFrames)
+                await onProgress(p)
             }
         }
 

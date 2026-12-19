@@ -100,11 +100,28 @@ enum RuleActionKind: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum RuleCombinator: String, Codable, CaseIterable, Identifiable, Sendable {
+    case and
+    case or
+
+    var id: String { rawValue }
+
+    @MainActor
+    var title: String {
+        switch self {
+        case .and: return L10n.t("И", "AND")
+        case .or: return L10n.t("ИЛИ", "OR")
+        }
+    }
+}
+
 struct AutomationRule: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     var name: String
     var enabled: Bool
     var condition: RuleConditionKind
+    var combinator: RuleCombinator? = nil
+    var secondaryCondition: RuleConditionKind? = nil
     var matchBundleID: String?
     var action: RuleActionKind
     var targetWallpaperID: UUID?
@@ -114,6 +131,8 @@ struct AutomationRule: Identifiable, Codable, Equatable, Sendable {
         name: String,
         enabled: Bool = true,
         condition: RuleConditionKind,
+        combinator: RuleCombinator? = nil,
+        secondaryCondition: RuleConditionKind? = nil,
         matchBundleID: String? = nil,
         action: RuleActionKind,
         targetWallpaperID: UUID? = nil
@@ -122,6 +141,8 @@ struct AutomationRule: Identifiable, Codable, Equatable, Sendable {
         self.name = name
         self.enabled = enabled
         self.condition = condition
+        self.combinator = combinator
+        self.secondaryCondition = secondaryCondition
         self.matchBundleID = matchBundleID
         self.action = action
         self.targetWallpaperID = targetWallpaperID
@@ -146,34 +167,42 @@ struct RuleEvaluationResult: Equatable, Sendable {
 }
 
 enum RulesEngine {
+    static func matches(condition: RuleConditionKind, matchBundleID: String?, context: RuleEvaluationContext) -> Bool {
+        switch condition {
+        case .onBattery:
+            return context.isOnBattery
+        case .onAC:
+            return !context.isOnBattery
+        case .batteryBelow30:
+            if let pct = context.batteryLevelPercent {
+                return context.isOnBattery && pct < 30
+            }
+            return false
+        case .nightTime:
+            return context.isNightTime
+        case .externalDisplayConnected:
+            return context.screenCount > 1
+        case .appActive:
+            if let bid = matchBundleID, !bid.isEmpty {
+                return context.frontmostBundleID == bid
+            }
+            return false
+        }
+    }
+
     static func evaluate(rules: [AutomationRule], context: RuleEvaluationContext) -> RuleEvaluationResult {
         var result = RuleEvaluationResult()
         for rule in rules where rule.enabled {
-            let matches: Bool
-            switch rule.condition {
-            case .onBattery:
-                matches = context.isOnBattery
-            case .onAC:
-                matches = !context.isOnBattery
-            case .batteryBelow30:
-                if let pct = context.batteryLevelPercent {
-                    matches = context.isOnBattery && pct < 30
-                } else {
-                    matches = false
-                }
-            case .nightTime:
-                matches = context.isNightTime
-            case .externalDisplayConnected:
-                matches = context.screenCount > 1
-            case .appActive:
-                if let bid = rule.matchBundleID, !bid.isEmpty {
-                    matches = context.frontmostBundleID == bid
-                } else {
-                    matches = false
-                }
+            let first = matches(condition: rule.condition, matchBundleID: rule.matchBundleID, context: context)
+            let isMatch: Bool
+            if let secondCond = rule.secondaryCondition {
+                let second = matches(condition: secondCond, matchBundleID: rule.matchBundleID, context: context)
+                isMatch = (rule.combinator == .or) ? (first || second) : (first && second)
+            } else {
+                isMatch = first
             }
 
-            guard matches else { continue }
+            guard isMatch else { continue }
             result.matchedRuleNames.append(rule.name)
 
             switch rule.action {
