@@ -415,6 +415,9 @@ struct PlaylistsView: View {
             if manager.settings.daySchedule.enabled {
                 Toggle(L10n.t("Авто-расчёт восхода/заката по широте", "Auto sunrise/sunset estimate"), isOn: $manager.settings.daySchedule.useSolarEstimate)
                 Toggle(L10n.t("Автоматически затемнять обои ночью", "Auto-dim wallpapers at night"), isOn: $manager.settings.daySchedule.autoDimAtNight)
+                if manager.settings.daySchedule.autoDimAtNight {
+                    Toggle(L10n.t("Плавная солнечная интерполяция (закат → ночь)", "Smooth sun interpolation (sunset → night)"), isOn: $manager.settings.daySchedule.sunInterpolationEnabled)
+                }
 
                 // Visual 4-slot timeline
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10)], spacing: 10) {

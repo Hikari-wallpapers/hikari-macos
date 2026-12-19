@@ -4,6 +4,7 @@ import SwiftUI
 public enum SidebarTab: String, CaseIterable, Identifiable {
     case gallery
     case playlists
+    case scenes
     case discover
     case effects
     case system
@@ -15,6 +16,7 @@ public enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .gallery: return L10n.t("Галерея", "Gallery")
         case .playlists: return L10n.t("Плейлисты", "Playlists")
+        case .scenes: return L10n.t("Сцены и правила", "Scenes & Rules")
         case .discover: return L10n.t("Каталог", "Discover")
         case .effects: return L10n.t("Эффекты и экран", "Effects & Display")
         case .system: return L10n.t("Система и энергия", "System & Power")
@@ -25,6 +27,7 @@ public enum SidebarTab: String, CaseIterable, Identifiable {
         switch self {
         case .gallery: return "photo.on.rectangle.angled"
         case .playlists: return "play.square.stack"
+        case .scenes: return "square.stack.3d.up"
         case .discover: return "safari"
         case .effects: return "sparkles"
         case .system: return "bolt.shield"
@@ -75,6 +78,8 @@ public struct MainWindowView: View {
                         GalleryView(manager: manager)
                     case .playlists:
                         PlaylistsView(manager: manager)
+                    case .scenes:
+                        ScenesAndRulesView(manager: manager)
                     case .discover:
                         DiscoverView(manager: manager, catalog: manager.catalogService)
                     case .effects:
@@ -112,6 +117,7 @@ public struct MainWindowView: View {
         switch tab {
         case .gallery: return "\(manager.wallpapers.count)"
         case .playlists: return manager.playlists.isEmpty ? nil : "\(manager.playlists.count)"
+        case .scenes: return (manager.settings.scenes.isEmpty && manager.settings.automationRules.isEmpty) ? nil : "\(manager.settings.scenes.count + manager.settings.automationRules.count)"
         case .discover: return "\(manager.catalogService.entries.count)"
         case .effects: return manager.settings.effects.isDefault ? nil : "•"
         case .system: return nil

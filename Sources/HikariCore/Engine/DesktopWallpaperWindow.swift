@@ -34,6 +34,7 @@ final class DesktopWallpaperWindow: NSWindow {
     private let particlesLayer = DesktopParticlesLayer()
     private let visualizerLayer = DesktopAudioVisualizerLayer()
     private var clockHostView: NSHostingView<DesktopClockOverlayView>?
+    private var widgetsHostView: NSHostingView<DesktopWidgetsOverlayView>?
 
     private var activeMediaLayer: CALayer?
     private var activeShaderView: MetalShaderWallpaperView?
@@ -137,6 +138,7 @@ final class DesktopWallpaperWindow: NSWindow {
         particlesLayer.frame = containerView.bounds
         visualizerLayer.frame = containerView.bounds
         clockHostView?.frame = containerView.bounds
+        widgetsHostView?.frame = containerView.bounds
         CATransaction.commit()
     }
 
@@ -339,6 +341,39 @@ final class DesktopWallpaperWindow: NSWindow {
 
     func applyShaderPreferredFPS(_ fps: Int) {
         activeShaderView?.setPreferredFPS(fps)
+    }
+
+    func applyDesktopWidgets(
+        settings: DesktopWidgetsSettings,
+        weather: WeatherSnapshot?,
+        track: NowPlayingTrack?,
+        cpuPercent: Double,
+        memoryMB: Double
+    ) {
+        guard settings.hasAnyEnabled else {
+            widgetsHostView?.removeFromSuperview()
+            widgetsHostView = nil
+            return
+        }
+        let view = DesktopWidgetsOverlayView(
+            settings: settings,
+            weather: weather,
+            track: track,
+            cpuPercent: cpuPercent,
+            memoryMB: memoryMB,
+            isDark: currentIsDark
+        )
+        if let host = widgetsHostView {
+            host.rootView = view
+        } else {
+            let host = NSHostingView(rootView: view)
+            host.frame = containerView.bounds
+            host.autoresizingMask = [.width, .height]
+            host.wantsLayer = true
+            host.layer?.zPosition = 195
+            containerView.addSubview(host)
+            widgetsHostView = host
+        }
     }
 
     func applyAudioVisualizer(_ settings: AudioVisualizerSettings) {
@@ -586,6 +621,11 @@ final class DesktopWallpaperWindow: NSWindow {
             vig.setValue(effects.vignette, forKey: kCIInputIntensityKey)
             vig.setValue(1.8, forKey: kCIInputRadiusKey)
             filters.append(vig)
+        }
+
+        if let lutPath = effects.lutFilePath, !lutPath.isEmpty,
+           let lutFilter = CubeLUTParser.makeFilter(fromFilePath: lutPath) {
+            filters.append(lutFilter)
         }
 
         return filters.isEmpty ? nil : filters

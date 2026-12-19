@@ -36,6 +36,11 @@ public final class WallpaperManager: ObservableObject {
     let metricsService: ResourceMetricsService
     let hoverPreviewManager: HoverPreviewPlayerManager
     let sparkleUpdater: SparkleUpdaterService
+    let weatherService: WeatherService
+    let nowPlayingService: NowPlayingService
+    let safeModeService: SafeModeService
+    @Published private(set) var activeRuleNames: [String] = []
+    @Published private(set) var didRecoverFromSafeMode: Bool = false
 
     private let powerMonitor: PowerMonitorService
     private let systemSync: SystemWallpaperSync
@@ -61,6 +66,9 @@ public final class WallpaperManager: ObservableObject {
         self.metricsService = ResourceMetricsService()
         self.hoverPreviewManager = HoverPreviewPlayerManager()
         self.sparkleUpdater = SparkleUpdaterService()
+        self.weatherService = WeatherService()
+        self.nowPlayingService = NowPlayingService()
+        self.safeModeService = SafeModeService(appSupportURL: storage.appSupportURL)
         self.powerMonitor = PowerMonitorService()
         self.systemSync = SystemWallpaperSync(storage: storage)
         self.playerPool = SharedPlayerPool()
@@ -72,6 +80,18 @@ public final class WallpaperManager: ObservableObject {
         self.settings = loadedSettings
         self.wallpapers = storage.loadLibrary()
         self.playlists = storage.loadPlaylists()
+
+        if safeModeService.beginLaunchCheck() {
+            self.didRecoverFromSafeMode = true
+            self.settings.activeWallpaperID = WallpaperItem.builtInStarlightID
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+            self?.safeModeService.markLaunchHealthy()
+        }
+
+        // Enforce LRU disk cache budget
+        let maxBytes = Int64(max(32, loadedSettings.maxCacheSizeMB)) * 1024 * 1024
+        CacheEvictionService.evictIfNeeded(in: [storage.thumbnailsDir, storage.staticFramesDir], maxBytes: maxBytes)
 
         Self.shared = self
         ensureBuiltInsPresent()
@@ -149,8 +169,14 @@ public final class WallpaperManager: ObservableObject {
             effects.contrast = 1.0
         }
 
-        if settings.daySchedule.enabled && settings.daySchedule.autoDimAtNight && settings.daySchedule.period() == .night {
-            effects.dimmingOpacity = min(0.75, effects.dimmingOpacity + settings.daySchedule.nightExtraDimming)
+        if settings.daySchedule.enabled && settings.daySchedule.autoDimAtNight {
+            if settings.daySchedule.sunInterpolationEnabled {
+                let darkness = settings.daySchedule.sunDarknessFactor()
+                effects.dimmingOpacity = min(0.75, effects.dimmingOpacity + settings.daySchedule.nightExtraDimming * darkness)
+                effects.temperature = max(4200, effects.temperature - 1100.0 * darkness)
+            } else if settings.daySchedule.period() == .night {
+                effects.dimmingOpacity = min(0.75, effects.dimmingOpacity + settings.daySchedule.nightExtraDimming)
+            }
         }
 
         return (speed, muted, volume, scaling, effects)
@@ -746,6 +772,112 @@ public final class WallpaperManager: ObservableObject {
         settings.monitorProfiles.removeAll { $0.layoutSignature == profile.layoutSignature }
     }
 
+    func saveCurrentScene(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scene = HikariScene(
+            name: trimmed.isEmpty ? L10n.t("Новая сцена", "New Scene") : trimmed,
+            wallpaperID: settings.activeWallpaperID,
+            effects: settings.effects,
+            particles: settings.particles,
+            clockOverlay: settings.clockOverlay,
+            audioVisualizer: settings.audioVisualizer,
+            widgets: settings.desktopWidgets
+        )
+        settings.scenes.append(scene)
+        showStatus(L10n.t("Сцена «\(scene.name)» сохранена", "Saved scene \"\(scene.name)\""))
+    }
+
+    func applyScene(_ scene: HikariScene) {
+        if let wid = scene.wallpaperID, let item = wallpapers.first(where: { $0.id == wid }) {
+            selectWallpaper(item)
+        }
+        settings.effects = scene.effects
+        settings.particles = scene.particles
+        settings.clockOverlay = scene.clockOverlay
+        settings.audioVisualizer = scene.audioVisualizer
+        settings.desktopWidgets = scene.widgets
+        showStatus(L10n.t("Применена сцена «\(scene.name)»", "Applied scene \"\(scene.name)\""))
+    }
+
+    func deleteScene(_ scene: HikariScene) {
+        settings.scenes.removeAll { $0.id == scene.id }
+    }
+
+    func addRule(_ rule: AutomationRule) {
+        settings.automationRules.append(rule)
+        evaluateRules()
+    }
+
+    func toggleRule(_ ruleID: UUID) {
+        guard let idx = settings.automationRules.firstIndex(where: { $0.id == ruleID }) else { return }
+        settings.automationRules[idx].enabled.toggle()
+        evaluateRules()
+    }
+
+    func deleteRule(_ rule: AutomationRule) {
+        settings.automationRules.removeAll { $0.id == rule.id }
+        evaluateRules()
+    }
+
+    func evaluateRules() {
+        guard !settings.automationRules.isEmpty else {
+            if !activeRuleNames.isEmpty { activeRuleNames = [] }
+            return
+        }
+        let ctx = RuleEvaluationContext(
+            isOnBattery: powerMonitor.snapshot.isOnBattery,
+            batteryLevelPercent: nil,
+            isNightTime: settings.daySchedule.period() == .night,
+            screenCount: connectedScreens.count,
+            frontmostBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        )
+        let eval = RulesEngine.evaluate(rules: settings.automationRules, context: ctx)
+        activeRuleNames = eval.matchedRuleNames
+        if let fps = eval.forcedShaderFPS {
+            for window in windows.values { window.applyShaderPreferredFPS(fps) }
+        }
+        if let wid = eval.targetWallpaperID,
+           wid != settings.activeWallpaperID,
+           let item = wallpapers.first(where: { $0.id == wid }) {
+            selectWallpaper(item, stopPlaylist: false)
+        }
+    }
+
+    func refreshDesktopWidgets() {
+        if settings.desktopWidgets.showWeather {
+            weatherService.refreshIfNeeded(
+                latitude: settings.desktopWidgets.weatherLatitude,
+                longitude: settings.desktopWidgets.weatherLongitude
+            )
+        }
+        for window in windows.values {
+            window.applyDesktopWidgets(
+                settings: settings.desktopWidgets,
+                weather: weatherService.current,
+                track: nowPlayingService.track,
+                cpuPercent: metricsService.snapshot.cpuPercent,
+                memoryMB: metricsService.snapshot.memoryMB
+            )
+        }
+    }
+
+    func exportShaderAsVideo(name: String, config: ShaderWallpaperConfig, duration: Double = 6.0) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "\(name).mp4"
+        panel.allowedContentTypes = [.mpeg4Movie]
+        if panel.runModal() == .OK, let url = panel.url {
+            showStatus(L10n.t("Рендеринг видео из шейдера…", "Recording shader to MP4…"))
+            Task {
+                do {
+                    _ = try await ShaderRecorderService.recordShader(config: config, outputURL: url, durationSeconds: duration)
+                    self.showStatus(L10n.t("Сохранено: \(url.lastPathComponent)", "Saved: \(url.lastPathComponent)"))
+                } catch {
+                    self.showStatus(L10n.t("Ошибка экспорта: \(error.localizedDescription)", "Export failed: \(error.localizedDescription)"))
+                }
+            }
+        }
+    }
+
     func exportBackupViaPanel() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "hikari-backup.hikaribackup"
@@ -920,7 +1052,9 @@ public final class WallpaperManager: ObservableObject {
         powerMonitor.stop()
         hotkeyService.shutdown()
         audioAnalyzer.stop()
+        nowPlayingService.stop()
         metricsService.stopMonitoring()
+        safeModeService.markLaunchHealthy()
         hoverPreviewManager.stopPreview()
         if let monitor = mouseMonitor {
             NSEvent.removeMonitor(monitor)
@@ -1025,6 +1159,12 @@ public final class WallpaperManager: ObservableObject {
             for window in windows.values {
                 window.applyClockOverlay(new.clockOverlay)
             }
+        }
+        if old.desktopWidgets != new.desktopWidgets {
+            refreshDesktopWidgets()
+        }
+        if old.automationRules != new.automationRules {
+            evaluateRules()
         }
         if old.hotkeys != new.hotkeys {
             registerHotkeys()

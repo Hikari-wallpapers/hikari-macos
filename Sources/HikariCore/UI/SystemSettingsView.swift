@@ -74,6 +74,13 @@ struct SystemSettingsView: View {
     var body: some View {
         Form {
             Section(L10n.t("Состояние движка и ресурсов", "Engine & Resource Telemetry")) {
+                if manager.didRecoverFromSafeMode {
+                    HStack(spacing: 8) {
+                        Image(systemName: "shield.lefthalf.filled").foregroundStyle(.orange)
+                        Text(L10n.t("Восстановлено через Safe Mode после некорректного завершения.", "Recovered via Safe Mode after an unclean exit."))
+                            .font(.caption).foregroundStyle(.orange)
+                    }
+                }
                 HStack(spacing: 12) {
                     metricPill(title: "CPU", value: String(format: "%.1f%%", metrics.snapshot.cpuPercent), subtitle: metrics.snapshot.thermalStateText, icon: "cpu")
                     metricPill(title: "RAM", value: String(format: "%.0f MB", metrics.snapshot.memoryMB), subtitle: "\(manager.activeDecoderCount) GPU", icon: "memorychip")
@@ -91,6 +98,12 @@ struct SystemSettingsView: View {
                     )
                 }
                 .padding(.vertical, 4)
+
+                if metrics.cpuHistory.count >= 2 {
+                    CPUHistorySparkline(values: metrics.cpuHistory)
+                        .frame(height: 36)
+                        .padding(.top, 2)
+                }
             }
 
             Section(L10n.t("Интеграция с macOS, обновления и язык", "macOS Integration, Updates & Language")) {
@@ -289,6 +302,19 @@ struct SystemSettingsView: View {
                     ForEach(ImportCopyMode.allCases) { mode in Text(mode.title).tag(mode) }
                 }
                 HStack {
+                    Text(L10n.t("Лимит LRU-кэша", "LRU cache limit"))
+                    Spacer()
+                    Picker("", selection: $manager.settings.maxCacheSizeMB) {
+                        Text("128 MB").tag(128)
+                        Text("256 MB").tag(256)
+                        Text("512 MB").tag(512)
+                        Text("1 GB").tag(1024)
+                    }
+                    .labelsHidden()
+                    .frame(width: 110)
+                }
+                Toggle(L10n.t("iCloud Drive синхронизация конфигов (опционально)", "iCloud Drive config sync (optional)"), isOn: $manager.settings.iCloudSyncEnabled)
+                HStack {
                     Text(L10n.t("Обоев в библиотеке", "Wallpapers"))
                     Spacer()
                     Text("\(manager.wallpapers.count)").foregroundStyle(.secondary)
@@ -343,5 +369,25 @@ struct SystemSettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+private struct CPUHistorySparkline: View {
+    let values: [Double]
+
+    var body: some View {
+        GeometryReader { geo in
+            let maxVal = max(10.0, values.max() ?? 10.0)
+            Path { path in
+                for (i, v) in values.enumerated() {
+                    let x = geo.size.width * CGFloat(i) / CGFloat(max(1, values.count - 1))
+                    let y = geo.size.height * (1.0 - CGFloat(min(v, maxVal) / maxVal))
+                    if i == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                    else { path.addLine(to: CGPoint(x: x, y: y)) }
+                }
+            }
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
     }
 }

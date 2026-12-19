@@ -124,6 +124,11 @@ struct CustomShaderEditorSheet: View {
             }
 
             HStack {
+                Button(L10n.t("Экспорт в MP4…", "Export MP4…")) {
+                    manager.exportShaderAsVideo(name: name, config: previewConfig)
+                }
+                .controlSize(.small)
+                .disabled(compileError != nil)
                 Spacer()
                 Button(L10n.t("Отмена", "Cancel")) { dismiss() }
                 Button(L10n.t("Сохранить в галерею", "Save to Gallery")) {

@@ -2,6 +2,19 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [2.0.0] - 2026-12-20
+
+### Added
+- **Multi-Layer Scenes (`HikariScene`)** and **Automation Rules Engine** (`ScenesAndRulesView`) with If → Then rules for battery, night time, external displays, and active apps.
+- **3D LUT (`.cube`) support** (`CubeLUTParser` → Core Image `CIColorCube` filter).
+- **Desktop Mini-Widgets** (`DesktopWidgetsOverlayView`): System Metrics (CPU/RAM), Weather (Open-Meteo, zero API key), and Now Playing (Apple Music / Spotify via `DistributedNotificationCenter`).
+- **Smooth Sun Interpolation** (`sunDarknessFactor`) blending dimming & warmth from sunset into night.
+- **Shader Recorder** (`ShaderRecorderService`): exports any built-in or custom `.metal` shader directly to MP4 video.
+- **Safe Mode crash guard** (`SafeModeService`) and **LRU disk cache eviction** (`CacheEvictionService`, configurable 128 MB–1 GB).
+- **Live CPU sparkline chart** (`CPUHistorySparkline`) in `SystemSettingsView` and optional iCloud Drive sync setting.
+- **Companion ecosystem**: `hikari-raycast` Script Commands + `hikari-site/docs.html`.
+- Expanded `HikariCoreTests` to **28 unit tests**.
+
 ## [1.5.0] - 2026-12-19
 
 ### Added

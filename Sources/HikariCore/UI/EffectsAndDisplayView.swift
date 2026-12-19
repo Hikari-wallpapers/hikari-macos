@@ -1,5 +1,7 @@
+import AppKit
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 private struct LiveVideoPreviewSurface: NSViewRepresentable {
     let url: URL
@@ -151,6 +153,29 @@ struct EffectsAndDisplayView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 38, alignment: .trailing)
                 }
+                HStack {
+                    Text(L10n.t("3D LUT (.cube)", "3D LUT (.cube)"))
+                    Spacer()
+                    if let path = manager.settings.effects.lutFilePath, !path.isEmpty {
+                        Text(URL(fileURLWithPath: path).lastPathComponent)
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Button {
+                            manager.settings.effects.lutFilePath = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button(L10n.t("Выбрать…", "Choose…")) {
+                        let panel = NSOpenPanel()
+                        panel.allowedContentTypes = [UTType(filenameExtension: "cube") ?? .data]
+                        panel.allowsMultipleSelection = false
+                        if panel.runModal() == .OK, let url = panel.url {
+                            manager.settings.effects.lutFilePath = url.path
+                        }
+                    }
+                    .controlSize(.small)
+                }
             } header: {
                 HStack {
                     Text(L10n.t("Тонкая настройка изображения", "Fine Image Adjustments"))
@@ -194,6 +219,15 @@ struct EffectsAndDisplayView: View {
                     Toggle(L10n.t("Показывать дату", "Show date"), isOn: $manager.settings.clockOverlay.showDate)
                     Toggle(L10n.t("Показывать секунды", "Show seconds"), isOn: $manager.settings.clockOverlay.showSeconds)
                     Toggle(L10n.t("Автоконтраст по тону обоев", "Auto contrast"), isOn: $manager.settings.clockOverlay.autoContrast)
+                }
+                Divider()
+                Toggle(L10n.t("Мини-виджет: системные метрики (CPU / RAM)", "Desktop widget: CPU / RAM metrics"), isOn: $manager.settings.desktopWidgets.showSystemMetrics)
+                Toggle(L10n.t("Мини-виджет: погода (Open-Meteo)", "Desktop widget: Weather (Open-Meteo)"), isOn: $manager.settings.desktopWidgets.showWeather)
+                Toggle(L10n.t("Мини-виджет: текущий трек (Music / Spotify)", "Desktop widget: Now Playing"), isOn: $manager.settings.desktopWidgets.showNowPlaying)
+                if manager.settings.desktopWidgets.hasAnyEnabled {
+                    Picker(L10n.t("Позиция виджетов", "Widgets position"), selection: $manager.settings.desktopWidgets.position) {
+                        ForEach(OverlayPosition.allCases) { p in Text(p.title).tag(p) }
+                    }
                 }
             }
 

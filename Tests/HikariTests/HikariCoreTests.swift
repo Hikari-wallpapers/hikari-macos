@@ -360,4 +360,121 @@ final class HikariCoreTests: XCTestCase {
             XCTAssertNil(err, "Shader \(file.lastPathComponent) failed to compile: \(err ?? "")")
         }
     }
+
+    func testCubeLUTParserValidAndInvalid() {
+        let validCube = """
+        TITLE "Identity 2x2"
+        LUT_3D_SIZE 2
+        0 0 0
+        1 0 0
+        0 1 0
+        1 1 0
+        0 0 1
+        1 0 1
+        0 1 1
+        1 1 1
+        """
+        let parsed = CubeLUTParser.parse(text: validCube)
+        XCTAssertNotNil(parsed)
+        XCTAssertEqual(parsed?.dimension, 2)
+        XCTAssertEqual(parsed?.cubeData.count, 2 * 2 * 2 * 4 * MemoryLayout<Float>.size)
+
+        XCTAssertNil(CubeLUTParser.parse(text: "LUT_3D_SIZE 2\n0 0 0\n"))
+    }
+
+    func testRulesEngineEvaluation() {
+        let targetID = UUID()
+        let rules = [
+            AutomationRule(name: "Battery Eco", condition: .onBattery, action: .setShaderFPS24),
+            AutomationRule(name: "Xcode Pause", condition: .appActive, matchBundleID: "com.apple.dt.Xcode", action: .pausePlayback),
+            AutomationRule(name: "Night Wall", condition: .nightTime, action: .switchToWallpaper, targetWallpaperID: targetID),
+            AutomationRule(name: "Disabled", enabled: false, condition: .onBattery, action: .setDimming40)
+        ]
+        let ctx = RuleEvaluationContext(
+            isOnBattery: true,
+            batteryLevelPercent: 50,
+            isNightTime: true,
+            screenCount: 1,
+            frontmostBundleID: "com.apple.dt.Xcode"
+        )
+        let res = RulesEngine.evaluate(rules: rules, context: ctx)
+        XCTAssertTrue(res.shouldPause)
+        XCTAssertEqual(res.forcedShaderFPS, 24)
+        XCTAssertEqual(res.targetWallpaperID, targetID)
+        XCTAssertNil(res.extraDimming)
+        XCTAssertEqual(res.matchedRuleNames.count, 3)
+    }
+
+    func testCacheLRUEvictionRemovesOldest() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("HikariLRU-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let oldFile = tempDir.appendingPathComponent("old.bin")
+        let newFile = tempDir.appendingPathComponent("new.bin")
+        try Data(repeating: 1, count: 1024).write(to: oldFile)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-3600)], ofItemAtPath: oldFile.path)
+        try Data(repeating: 2, count: 1024).write(to: newFile)
+
+        let freed = CacheEvictionService.evictIfNeeded(in: [tempDir], maxBytes: 1200)
+        XCTAssertGreaterThanOrEqual(freed, 1024)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldFile.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newFile.path))
+    }
+
+    @MainActor
+    func testSafeModeSentinelDetectsUncleanExit() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("HikariSafe-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let svc = SafeModeService(appSupportURL: tempDir)
+        XCTAssertFalse(svc.beginLaunchCheck()) // clean first start
+        XCTAssertTrue(svc.beginLaunchCheck())  // unclean second start triggers Safe Mode
+        svc.markLaunchHealthy()
+        XCTAssertFalse(SafeModeService(appSupportURL: tempDir).beginLaunchCheck())
+    }
+
+    func testHikariSceneCodableRoundTrip() throws {
+        let scene = HikariScene(
+            name: "Cozy Rain",
+            wallpaperID: WallpaperItem.builtInRainID,
+            effects: .nightMode,
+            particles: ParticlesOverlaySettings(style: .rain, intensity: 0.7, speed: 1.2),
+            clockOverlay: ClockOverlaySettings(enabled: true, style: .mono),
+            widgets: DesktopWidgetsSettings(showSystemMetrics: true, showWeather: true)
+        )
+        let data = try JSONEncoder().encode(scene)
+        let decoded = try JSONDecoder().decode(HikariScene.self, from: data)
+        XCTAssertEqual(decoded.name, "Cozy Rain")
+        XCTAssertEqual(decoded.particles.style, .rain)
+        XCTAssertTrue(decoded.widgets.showWeather)
+    }
+
+    func testSunInterpolationBlending() {
+        var sched = DayScheduleSettings()
+        sched.useSolarEstimate = false
+        sched.morningHour = 6
+        sched.dayHour = 10
+        sched.sunsetHour = 18
+        sched.nightHour = 22
+
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let midday = cal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 14, minute: 0))!
+        let dusk = cal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 20, minute: 0))!
+        let midnight = cal.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 2, minute: 0))!
+
+        XCTAssertEqual(sched.sunDarknessFactor(for: midday, calendar: cal), 0.0, accuracy: 0.01)
+        XCTAssertEqual(sched.sunDarknessFactor(for: dusk, calendar: cal), 0.5, accuracy: 0.01)
+        XCTAssertEqual(sched.sunDarknessFactor(for: midnight, calendar: cal), 1.0, accuracy: 0.01)
+    }
+
+    func testDesktopWidgetsDefaultsBackwardCompatible() throws {
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: "{}".data(using: .utf8)!)
+        XCTAssertFalse(decoded.desktopWidgets.hasAnyEnabled)
+        XCTAssertEqual(decoded.maxCacheSizeMB, 256)
+        XCTAssertTrue(decoded.scenes.isEmpty)
+        XCTAssertTrue(decoded.automationRules.isEmpty)
+    }
 }

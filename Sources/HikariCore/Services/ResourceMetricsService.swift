@@ -11,6 +11,8 @@ struct ResourceSnapshot: Equatable {
 @MainActor
 final class ResourceMetricsService: ObservableObject {
     @Published private(set) var snapshot = ResourceSnapshot()
+    @Published private(set) var cpuHistory: [Double] = []
+    @Published private(set) var memoryHistory: [Double] = []
     private var timer: Timer?
 
     func startMonitoring() {
@@ -40,6 +42,10 @@ final class ResourceMetricsService: ObservableObject {
         @unknown default: thermal = "Норма"
         }
         snapshot = ResourceSnapshot(cpuPercent: cpu, memoryMB: memMB, thermalStateText: thermal)
+        cpuHistory.append(cpu)
+        memoryHistory.append(memMB)
+        if cpuHistory.count > 30 { cpuHistory.removeFirst(cpuHistory.count - 30) }
+        if memoryHistory.count > 30 { memoryHistory.removeFirst(memoryHistory.count - 30) }
     }
 
     private static func queryResidentMemoryMB() -> Double {

@@ -114,6 +114,7 @@ struct VisualEffectsSettings: Codable, Equatable, Hashable, Sendable {
     var hue: Double = 0.0
     var tintHex: String = "#5E5CE6"
     var tintOpacity: Double = 0.0
+    var lutFilePath: String? = nil
 
     var needsCoreImageFilters: Bool {
         blurRadius > 0.1
@@ -123,6 +124,7 @@ struct VisualEffectsSettings: Codable, Equatable, Hashable, Sendable {
             || vignette > 0.02
             || abs(temperature - 6500.0) > 50.0
             || abs(hue) > 0.02
+            || (lutFilePath != nil && !(lutFilePath?.isEmpty ?? true))
     }
 
     var isDefault: Bool {
@@ -147,7 +149,8 @@ struct VisualEffectsSettings: Codable, Equatable, Hashable, Sendable {
         temperature: Double = 6500.0,
         hue: Double = 0.0,
         tintHex: String = "#5E5CE6",
-        tintOpacity: Double = 0.0
+        tintOpacity: Double = 0.0,
+        lutFilePath: String? = nil
     ) {
         self.dimmingOpacity = dimmingOpacity
         self.blurRadius = blurRadius
@@ -159,11 +162,12 @@ struct VisualEffectsSettings: Codable, Equatable, Hashable, Sendable {
         self.hue = hue
         self.tintHex = tintHex
         self.tintOpacity = tintOpacity
+        self.lutFilePath = lutFilePath
     }
 
     enum CodingKeys: String, CodingKey {
         case dimmingOpacity, blurRadius, saturation, brightness, contrast
-        case vignette, temperature, hue, tintHex, tintOpacity
+        case vignette, temperature, hue, tintHex, tintOpacity, lutFilePath
     }
 
     init(from decoder: Decoder) throws {
@@ -178,6 +182,7 @@ struct VisualEffectsSettings: Codable, Equatable, Hashable, Sendable {
         hue = try c.decodeIfPresent(Double.self, forKey: .hue) ?? 0.0
         tintHex = try c.decodeIfPresent(String.self, forKey: .tintHex) ?? "#5E5CE6"
         tintOpacity = try c.decodeIfPresent(Double.self, forKey: .tintOpacity) ?? 0.0
+        lutFilePath = try c.decodeIfPresent(String.self, forKey: .lutFilePath)
     }
 
     static let original = VisualEffectsSettings()
@@ -361,6 +366,7 @@ struct DayScheduleSettings: Codable, Equatable, Sendable {
     var sunsetWallpaperID: UUID? = nil
     var nightWallpaperID: UUID? = nil
     var autoDimAtNight: Bool = false
+    var sunInterpolationEnabled: Bool = false
     var nightExtraDimming: Double = 0.25
 
     func period(for date: Date = Date(), calendar: Calendar = .current) -> DayPeriod {
@@ -576,6 +582,12 @@ struct AppSettings: Codable, Equatable, Sendable {
     var catalogURLString: String = "https://raw.githubusercontent.com/Hikari-wallpapers/hikari-catalog/main/catalog.json"
     var autoSwitchMonitorProfiles: Bool = false
     var monitorProfiles: [MonitorLayoutProfile] = []
+    var scenes: [HikariScene] = []
+    var automationRules: [AutomationRule] = []
+    var desktopWidgets: DesktopWidgetsSettings = DesktopWidgetsSettings()
+    var maxCacheSizeMB: Int = 256
+    var iCloudSyncEnabled: Bool = false
+    var showSwitchHUD: Bool = false
     var activeWallpaperID: UUID? = WallpaperItem.builtInStarlightID
     var activePlaylistID: UUID? = nil
     var perDisplayWallpaperIDs: [String: UUID] = [:]
@@ -612,6 +624,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case themeSync, daySchedule, importCopyMode, hotkeys
         case hasCompletedOnboarding, appLanguage, catalogURLString
         case autoSwitchMonitorProfiles, monitorProfiles
+        case scenes, automationRules, desktopWidgets, maxCacheSizeMB, iCloudSyncEnabled, showSwitchHUD
         case activeWallpaperID, activePlaylistID
         case perDisplayWallpaperIDs, perDisplayPlaylistIDs
     }
@@ -653,6 +666,12 @@ struct AppSettings: Codable, Equatable, Sendable {
             ?? "https://raw.githubusercontent.com/Hikari-wallpapers/hikari-catalog/main/catalog.json"
         autoSwitchMonitorProfiles = try c.decodeIfPresent(Bool.self, forKey: .autoSwitchMonitorProfiles) ?? false
         monitorProfiles = try c.decodeIfPresent([MonitorLayoutProfile].self, forKey: .monitorProfiles) ?? []
+        scenes = try c.decodeIfPresent([HikariScene].self, forKey: .scenes) ?? []
+        automationRules = try c.decodeIfPresent([AutomationRule].self, forKey: .automationRules) ?? []
+        desktopWidgets = try c.decodeIfPresent(DesktopWidgetsSettings.self, forKey: .desktopWidgets) ?? DesktopWidgetsSettings()
+        maxCacheSizeMB = try c.decodeIfPresent(Int.self, forKey: .maxCacheSizeMB) ?? 256
+        iCloudSyncEnabled = try c.decodeIfPresent(Bool.self, forKey: .iCloudSyncEnabled) ?? false
+        showSwitchHUD = try c.decodeIfPresent(Bool.self, forKey: .showSwitchHUD) ?? false
         activeWallpaperID = try c.decodeIfPresent(UUID.self, forKey: .activeWallpaperID) ?? WallpaperItem.builtInStarlightID
         activePlaylistID = try c.decodeIfPresent(UUID.self, forKey: .activePlaylistID)
         perDisplayWallpaperIDs = try c.decodeIfPresent([String: UUID].self, forKey: .perDisplayWallpaperIDs) ?? [:]
