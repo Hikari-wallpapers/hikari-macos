@@ -18,7 +18,7 @@
           <li>Per-wallpaper overrides, обрезка видео / Seamless Loop / HEVC, глобальные хоткеи и Shortcuts</li>
         </ul>
       ]]></description>
-      <enclosure url="https://github.com/Hikari-wallpapers/hikari-macos/releases/download/v1.2.0/Hikari-1.2.0.dmg" type="application/octet-stream" sparkle:edSignature="REPLACE_WITH_EDDSA_SIGNATURE" length="0" />
+      <enclosure url="https://github.com/Hikari-wallpapers/hikari-macos/releases/download/v1.2.0/Hikari-1.2.0.dmg" type="application/octet-stream" sparkle:edSignature="DTsuv5qhx7avcB/YBfFtUkuSS7YQwnDrQPq1Q/ngpmjyKy6SFjp5uSs7dTKyqw99YCJezZTJ8BobKovO7CDMCg==" length="41631232" />
     </item>
   </channel>
 </rss>
