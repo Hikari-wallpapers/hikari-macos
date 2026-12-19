@@ -75,6 +75,31 @@ final class MetalShaderWallpaperView: NSView, MTKViewDelegate {
         lastFrameDate = Date()
     }
 
+    func setPreferredFPS(_ fps: Int) {
+        let clamped = max(15, min(120, fps))
+        if mtkView?.preferredFramesPerSecond != clamped {
+            mtkView?.preferredFramesPerSecond = clamped
+        }
+    }
+
+    nonisolated static func validateCustomMetalSource(_ source: String) -> String? {
+        let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Empty shader source" }
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+        do {
+            let lib = try device.makeLibrary(source: trimmed, options: nil)
+            if lib.makeFunction(name: "fullscreenVertex") == nil {
+                return "Missing vertex function: fullscreenVertex"
+            }
+            if lib.makeFunction(name: "customFragment") == nil {
+                return "Missing fragment function: customFragment"
+            }
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     func setAudioEnergy(_ energy: Float) {
         audioEnergy = min(max(energy, 0), 1)
     }

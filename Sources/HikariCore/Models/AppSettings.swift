@@ -514,6 +514,33 @@ enum HotkeyAction: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum AtmosphericParticleStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none
+    case snow
+    case rain
+    case fireflies
+    case bokeh
+
+    var id: String { rawValue }
+
+    @MainActor
+    var title: String {
+        switch self {
+        case .none: return L10n.t("Выкл", "Off")
+        case .snow: return L10n.t("Снег", "Snow")
+        case .rain: return L10n.t("Дождь", "Rain")
+        case .fireflies: return L10n.t("Светлячки", "Fireflies")
+        case .bokeh: return L10n.t("Боке / пыль", "Bokeh / Dust")
+        }
+    }
+}
+
+struct ParticlesOverlaySettings: Codable, Equatable, Sendable {
+    var style: AtmosphericParticleStyle = .none
+    var intensity: Double = 0.5 // 0.1 ... 1.0
+    var speed: Double = 1.0     // 0.3 ... 2.0
+}
+
 struct AppSettings: Codable, Equatable, Sendable {
     var playbackSpeed: Double = 1.0
     var isMuted: Bool = true
@@ -536,6 +563,9 @@ struct AppSettings: Codable, Equatable, Sendable {
     var clockOverlay: ClockOverlaySettings = ClockOverlaySettings()
     var parallaxEnabled: Bool = false
     var parallaxIntensity: Double = 0.5
+    var particles: ParticlesOverlaySettings = ParticlesOverlaySettings()
+    var shaderFPSOnAC: Int = 60
+    var shaderFPSOnBattery: Int = 30
     var audioVisualizer: AudioVisualizerSettings = AudioVisualizerSettings()
     var themeSync: ThemeSyncSettings = ThemeSyncSettings()
     var daySchedule: DayScheduleSettings = DayScheduleSettings()
@@ -578,7 +608,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         case pauseOnThermalState, disableEffectsOnBattery, pauseAppBundleIDs
         case launchAtLogin, effects, customPresets
         case transitionStyle, transitionDuration, clockOverlay
-        case parallaxEnabled, parallaxIntensity, audioVisualizer
+        case parallaxEnabled, parallaxIntensity, particles, shaderFPSOnAC, shaderFPSOnBattery, audioVisualizer
         case themeSync, daySchedule, importCopyMode, hotkeys
         case hasCompletedOnboarding, appLanguage, catalogURLString
         case autoSwitchMonitorProfiles, monitorProfiles
@@ -609,6 +639,9 @@ struct AppSettings: Codable, Equatable, Sendable {
         clockOverlay = try c.decodeIfPresent(ClockOverlaySettings.self, forKey: .clockOverlay) ?? ClockOverlaySettings()
         parallaxEnabled = try c.decodeIfPresent(Bool.self, forKey: .parallaxEnabled) ?? false
         parallaxIntensity = try c.decodeIfPresent(Double.self, forKey: .parallaxIntensity) ?? 0.5
+        particles = try c.decodeIfPresent(ParticlesOverlaySettings.self, forKey: .particles) ?? ParticlesOverlaySettings()
+        shaderFPSOnAC = try c.decodeIfPresent(Int.self, forKey: .shaderFPSOnAC) ?? 60
+        shaderFPSOnBattery = try c.decodeIfPresent(Int.self, forKey: .shaderFPSOnBattery) ?? 30
         audioVisualizer = try c.decodeIfPresent(AudioVisualizerSettings.self, forKey: .audioVisualizer) ?? AudioVisualizerSettings()
         themeSync = try c.decodeIfPresent(ThemeSyncSettings.self, forKey: .themeSync) ?? ThemeSyncSettings()
         daySchedule = try c.decodeIfPresent(DayScheduleSettings.self, forKey: .daySchedule) ?? DayScheduleSettings()

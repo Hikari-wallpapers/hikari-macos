@@ -197,7 +197,32 @@ struct EffectsAndDisplayView: View {
                 }
             }
 
-            Section(L10n.t("Интерактив (параллакс и звук)", "Interactivity (Parallax & Audio)")) {
+            Section(L10n.t("Интерактив (частицы, параллакс и звук)", "Interactivity (Particles, Parallax & Audio)")) {
+                Picker(L10n.t("Атмосферные частицы", "Atmospheric particles"), selection: $manager.settings.particles.style) {
+                    ForEach(AtmosphericParticleStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+                if manager.settings.particles.style != .none {
+                    effectSlider(title: L10n.t("Плотность частиц", "Particle density"), value: $manager.settings.particles.intensity, range: 0.1...1.0, step: 0.05, display: "\(Int((manager.settings.particles.intensity * 100).rounded()))%")
+                    effectSlider(title: L10n.t("Скорость частиц", "Particle speed"), value: $manager.settings.particles.speed, range: 0.3...2.0, step: 0.1, display: String(format: "%.1f×", manager.settings.particles.speed))
+                }
+
+                Divider()
+
+                Picker(L10n.t("FPS шейдеров от сети", "Shader FPS (AC power)"), selection: $manager.settings.shaderFPSOnAC) {
+                    Text("30 fps").tag(30)
+                    Text("60 fps").tag(60)
+                    Text("120 fps").tag(120)
+                }
+                Picker(L10n.t("FPS шейдеров на батарее", "Shader FPS (Battery)"), selection: $manager.settings.shaderFPSOnBattery) {
+                    Text("24 fps").tag(24)
+                    Text("30 fps").tag(30)
+                    Text("60 fps").tag(60)
+                }
+
+                Divider()
+
                 Toggle(L10n.t("Мягкий параллакс от курсора мыши", "Cursor parallax effect"), isOn: $manager.settings.parallaxEnabled)
                 if manager.settings.parallaxEnabled {
                     effectSlider(title: L10n.t("Интенсивность параллакса", "Parallax intensity"), value: $manager.settings.parallaxIntensity, range: 0.1...1.0, step: 0.05, display: "\(Int((manager.settings.parallaxIntensity * 100).rounded()))%")

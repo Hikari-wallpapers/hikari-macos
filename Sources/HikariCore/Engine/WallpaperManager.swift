@@ -305,6 +305,29 @@ public final class WallpaperManager: ObservableObject {
         showStatus(L10n.t("Добавлены web-обои «\(item.name)»", "Added web wallpaper \"\(item.name)\""))
     }
 
+    func addCustomMetalShader(name: String, config: ShaderWallpaperConfig) {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let item = WallpaperItem(
+            id: UUID(),
+            name: trimmedName.isEmpty ? "Custom Metal Shader" : trimmedName,
+            fileName: "",
+            kind: .shader,
+            isBuiltIn: false,
+            isFavorite: false,
+            tags: ["Metal", "Custom"],
+            dominantHex: config.primaryHex,
+            isDarkTone: NSColor.fromHex(config.primaryHex).relativeLuminance < 0.55,
+            shaderConfig: config,
+            resolution: "Metal Custom",
+            addedAt: Date()
+        )
+        wallpapers.append(item)
+        storage.saveLibrary(wallpapers)
+        requestThumbnail(for: item, forceRefresh: true)
+        selectWallpaper(item)
+        showStatus(L10n.t("Добавлен шейдер «\(item.name)»", "Added shader \"\(item.name)\""))
+    }
+
     func relinkWallpaper(_ item: WallpaperItem) {
         let panel = NSOpenPanel()
         panel.title = L10n.t("Укажите новый путь к файлу «\(item.name)»", "Locate file for \"\(item.name)\"")
@@ -958,6 +981,14 @@ public final class WallpaperManager: ObservableObject {
         if old.parallaxEnabled != new.parallaxEnabled || old.parallaxIntensity != new.parallaxIntensity {
             configureParallaxMonitor()
         }
+        if old.particles != new.particles {
+            for window in windows.values {
+                window.applyParticlesOverlay(new.particles)
+            }
+        }
+        if old.shaderFPSOnAC != new.shaderFPSOnAC || old.shaderFPSOnBattery != new.shaderFPSOnBattery {
+            applyAdaptiveShaderFPS()
+        }
         if old.audioVisualizer != new.audioVisualizer {
             configureAudioAnalyzer()
         }
@@ -1070,7 +1101,9 @@ public final class WallpaperManager: ObservableObject {
             }
 
             window.applyClockOverlay(settings.clockOverlay)
+            window.applyParticlesOverlay(settings.particles)
             window.applyAudioVisualizer(settings.audioVisualizer)
+            window.applyShaderPreferredFPS(powerMonitor.snapshot.isOnBattery ? settings.shaderFPSOnBattery : settings.shaderFPSOnAC)
             window.configureParallax(enabled: settings.parallaxEnabled, intensity: settings.parallaxIntensity)
             window.ensureVisibleAtDesktopLevel()
 
@@ -1314,7 +1347,15 @@ public final class WallpaperManager: ObservableObject {
             isAutoPaused = shouldAutoPause
             autoPauseReason = reason
         }
+        applyAdaptiveShaderFPS()
         updatePlaybackState()
+    }
+
+    private func applyAdaptiveShaderFPS() {
+        let targetFPS = powerMonitor.snapshot.isOnBattery ? settings.shaderFPSOnBattery : settings.shaderFPSOnAC
+        for window in windows.values {
+            window.applyShaderPreferredFPS(targetFPS)
+        }
     }
 
     // MARK: - Scheduling

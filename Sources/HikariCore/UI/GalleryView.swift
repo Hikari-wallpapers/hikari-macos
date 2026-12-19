@@ -68,6 +68,7 @@ struct GalleryView: View {
     @State private var editingItem: WallpaperItem?
     @State private var trimmingItem: WallpaperItem?
     @State private var showingAddWebSheet = false
+    @State private var showingCustomShaderSheet = false
 
     // Multi-select bulk actions
     @State private var isSelectionMode = false
@@ -239,6 +240,9 @@ struct GalleryView: View {
         .sheet(isPresented: $showingAddWebSheet) {
             AddWebWallpaperSheet(manager: manager)
         }
+        .sheet(isPresented: $showingCustomShaderSheet) {
+            CustomShaderEditorSheet(manager: manager)
+        }
     }
 
     private var headerBar: some View {
@@ -295,6 +299,9 @@ struct GalleryView: View {
                 }
                 Button(L10n.t("Импорт пакета .hikaripack…", "Import .hikaripack…")) {
                     manager.importWallpaperPackViaPanel()
+                }
+                Button(L10n.t("Создать / импорт .metal шейдер…", "Create / import .metal shader…")) {
+                    showingCustomShaderSheet = true
                 }
             } label: {
                 Label(L10n.t("Добавить", "Add"), systemImage: "plus")

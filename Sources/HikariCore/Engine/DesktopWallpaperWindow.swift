@@ -31,6 +31,7 @@ final class DesktopWallpaperWindow: NSWindow {
     private let contentRootLayer = CALayer()
     private let dimmingLayer = CALayer()
     private let tintLayer = CALayer()
+    private let particlesLayer = DesktopParticlesLayer()
     private let visualizerLayer = DesktopAudioVisualizerLayer()
     private var clockHostView: NSHostingView<DesktopClockOverlayView>?
 
@@ -112,6 +113,11 @@ final class DesktopWallpaperWindow: NSWindow {
         visualizerLayer.isHidden = true
         containerView.layer?.addSublayer(visualizerLayer)
 
+        particlesLayer.frame = containerView.bounds
+        particlesLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        particlesLayer.zPosition = 105
+        containerView.layer?.addSublayer(particlesLayer)
+
         self.contentView = containerView
         self.setFrame(screen.frame, display: true)
     }
@@ -128,6 +134,7 @@ final class DesktopWallpaperWindow: NSWindow {
         activeWebView?.frame = containerView.bounds
         tintLayer.frame = containerView.bounds
         dimmingLayer.frame = containerView.bounds
+        particlesLayer.frame = containerView.bounds
         visualizerLayer.frame = containerView.bounds
         clockHostView?.frame = containerView.bounds
         CATransaction.commit()
@@ -326,6 +333,14 @@ final class DesktopWallpaperWindow: NSWindow {
         }
     }
 
+    func applyParticlesOverlay(_ settings: ParticlesOverlaySettings) {
+        particlesLayer.configure(settings: settings, paused: isContentPaused)
+    }
+
+    func applyShaderPreferredFPS(_ fps: Int) {
+        activeShaderView?.setPreferredFPS(fps)
+    }
+
     func applyAudioVisualizer(_ settings: AudioVisualizerSettings) {
         visualizerLayer.configure(settings: settings, dominantHex: currentDominantHex)
     }
@@ -375,6 +390,7 @@ final class DesktopWallpaperWindow: NSWindow {
         isContentPaused = paused
         activeShaderView?.setPaused(paused)
         activeWebView?.setPaused(paused)
+        particlesLayer.setPaused(paused)
         if activeShaderView == nil && activeWebView == nil, let layer = activeMediaLayer, !(layer is AVPlayerLayer) {
             if paused {
                 layer.speed = 0

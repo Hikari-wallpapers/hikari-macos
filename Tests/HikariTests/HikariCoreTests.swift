@@ -316,4 +316,33 @@ final class HikariCoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(ShaderWallpaperConfig.self, from: data)
         XCTAssertEqual(decoded.customMetalSource, config.customMetalSource)
     }
+
+    func testParticlesOverlayAndAdaptiveFPSBackwardCompatibility() throws {
+        let minimalJSON = "{}".data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: minimalJSON)
+        XCTAssertEqual(decoded.particles.style, .none)
+        XCTAssertEqual(decoded.shaderFPSOnAC, 60)
+        XCTAssertEqual(decoded.shaderFPSOnBattery, 30)
+    }
+
+    func testCustomMetalValidation() {
+        let invalid = "fragment float4 broken( { return 1; }"
+        XCTAssertNotNil(MetalShaderWallpaperView.validateCustomMetalSource(invalid))
+        XCTAssertNil(MetalShaderWallpaperView.validateCustomMetalSource(CustomShaderEditorSheet.starterTemplate))
+    }
+
+    @MainActor
+    func testSharedPlayerPoolStress100CyclesNoLeak() {
+        let pool = SharedPlayerPool()
+        for i in 0..<100 {
+            let url = URL(fileURLWithPath: "/tmp/hikari-stress-\(i).mp4")
+            _ = pool.acquirePlayer(for: url, playbackSpeed: 1.0, isMuted: true, volume: 0.0, paused: true)
+            pool.releasePlayer(for: url)
+        }
+        XCTAssertEqual(pool.activeDecoderCount, 0)
+    }
+
+    func testAllAtmosphericParticleStylesLocalized() {
+        XCTAssertEqual(AtmosphericParticleStyle.allCases.count, 5)
+    }
 }

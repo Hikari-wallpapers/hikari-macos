@@ -2,6 +2,17 @@
 
 All notable changes to Hikari are documented in this file.
 
+## [1.4.0] - 2026-12-19
+
+### Added
+- **Atmospheric Particles Overlay** (`DesktopParticlesLayer`): Snow, Rain, Fireflies, and Bokeh via `CAEmitterLayer` with density/speed sliders and zero GPU overhead when disabled/paused.
+- **Custom `.metal` Shader Editor** (`CustomShaderEditorSheet`): import `.metal` files, live Metal compilation error output, color pickers, live preview, and save into Gallery.
+- **Adaptive Shader FPS** (`shaderFPSOnAC` / `shaderFPSOnBattery`): automatically scales Metal shader frame rate on battery power.
+- **Full 9-Shader Screen Saver Sync**: `HikariScreenSaver.saver` now renders whichever of the 9 Metal shaders is active in Hikari via `shared_widget_state.json`.
+- **Automated Homebrew tap updates** in `.github/workflows/release.yml` (env-gated by `HOMEBREW_TAP_TOKEN`).
+- **URL reachability check** (`--check-urls`) in `hikari-catalog/scripts/validate.py`.
+- Expanded `HikariCoreTests` to **20 unit tests** including 100-cycle `SharedPlayerPool` leak/stress test.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
